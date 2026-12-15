@@ -19,11 +19,17 @@ export class InventarioRepository {
   }
   crear(dto: CrearInsumoDto) {
     return this.prisma.$transaction(async (tx) => {
+      const { stockInicial = '0', ...data } = dto;
       // Un consecutivo separado para inventario evita colisiones y no exige teclear códigos.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('codigo:insumos', 0))::text`;
       const [secuencia] = await tx.$queryRaw<{ siguiente: number }[]>`SELECT COALESCE(MAX(((regexp_match(codigo, '^INS-(\\d+)$'))[1])::int), 0) + 1 AS siguiente FROM insumos`;
       const codigo = `INS-${String(secuencia.siguiente).padStart(4, '0')}`;
-      return tx.insumo.create({ data: { ...dto, codigo } });
+      const insumo = await tx.insumo.create({ data: { ...data, codigo, stockActual: stockInicial } });
+      if (new Prisma.Decimal(stockInicial).greaterThan(0)) {
+        await tx.inventarioMovimiento.create({ data: { insumoId: insumo.id, tipo: 'ENTRADA', cantidad: stockInicial,
+          motivo: 'Stock inicial', stockAnterior: '0', stockNuevo: stockInicial } });
+      }
+      return insumo;
     });
   }
   editar(id: string, dto: EditarInsumoDto) {
