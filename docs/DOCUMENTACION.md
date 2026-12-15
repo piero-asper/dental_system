@@ -23,7 +23,9 @@ Sistema de usuario único (sin roles). El registro público y el acceso anonimo 
 ```text
 sistema-dental/
 ├── docs/
-│   ├── SPRINT.md
+│   ├── obsidian/
+│   ├── GUIA_FLUJOS.md
+│   ├── OPERACION_PRODUCCION.md
 │   └── DOCUMENTACION.md
 ├── backend/
 │   ├── prisma/
@@ -193,7 +195,7 @@ En desarrollo local, `CORS_ORIGIN` admite una lista de orígenes separada por co
 1. En Supabase, abrir Authentication -> Sign In / Providers, desactivar Allow new users to sign up y guardar. Mantener el acceso con correo habilitado y el acceso anonimo desactivado.
 2. En Authentication -> Users -> Add user -> Create new user, crear la cuenta operativa con correo y contraseña. Confirmar la cuenta con Auto Confirm User si aparece esa opcion.
 3. Guardar la contraseña fuera del repositorio; nunca incluirla en archivos de seguimiento ni chats.
-4. Ejecutar `npm run auth:check` desde backend: debe mostrar registro publico desactivado, exactamente una cuenta y las 14 tablas con RLS y politicas para authenticated.
+4. Ejecutar `npm run auth:check` desde backend: debe mostrar registro publico desactivado, exactamente una cuenta y las 18 tablas de dominio con RLS. La comprobación actual no demuestra aislamiento entre cuentas autenticadas: M0 debe cerrar esas políticas al usuario autorizado.
 5. Con ambos servidores locales activos, abrir `/pacientes` sin sesion: debe redirigir a `/login`. Ingresar con la cuenta, comprobar el retorno a pacientes, recargar y verificar que se conserva la sesion. Cerrar sesion y comprobar que las rutas privadas vuelven a exigir acceso.
 6. Si el backend no responde, la aplicacion bloquea el acceso y permite reintentar la verificacion de sesion.
 
@@ -469,45 +471,45 @@ git push origin develop
 - Superficies: GENERAL, MESIAL, DISTAL, VESTIBULAR, LINGUAL, PALATINA, OCLUSAL e INCISAL. Estados: SANO, CARIES, RESTAURADO, AUSENTE, FRACTURADO, ENDODONCIA, CORONA, IMPLANTE y EXTRACCION_INDICADA. Un solo registro por pieza/superficie; sin registro significa sin evaluar. Un hallazgo sano en una superficie no equivale a evaluar toda la pieza.
 - Cada INSERT/UPDATE clinico genera auditoria en PostgreSQL dentro de la misma transaccion. Guarda tabla, registro, accion, valores JSON anteriores/nuevos y `auth_user_id`, obtenido del usuario verificado por el guard y transmitido con `set_config` local a la transaccion. No se aceptan identificadores de autor en el body.
 - Triggers impiden borrar historias, evoluciones y piezas, y modificar/borrar auditorias. La auditoria incluye los antecedentes y notas completas; se consulta solo en rutas autenticadas con `Cache-Control: no-store`.
-- RLS activo en las cuatro tablas clinicas. `authenticated` tiene SELECT con politica de lectura; `anon` no tiene permisos. Las escrituras clinicas directas de authenticated estan revocadas; el backend con Prisma aplica autenticacion y valida el flujo antes de escribir.
+- RLS está activa en las tablas clínicas y `anon` no tiene permisos. **Riesgo vigente:** las políticas actuales permiten acceso a cualquier cuenta `authenticated`; todavía no existe aislamiento por lista blanca. M0 sustituirá esas políticas y reforzará el guard del backend.
 - Todos los PATCH requieren `version` con el `updatedAt` del registro editado. Un 409 conserva el formulario: recargar historia y reabrir la edicion tras revisar los cambios.
 - Acceso desde el menu, la ficha del paciente y las citas mediante `/historias-clinicas?pacienteId=UUID`.
 - Estado: implementado y probado; pendiente aceptacion manual e integracion por PR.
 
 ### tratamientos
 - Funcion: catalogo, precios y presupuestos.
-- Endpoints: pendiente de definir en Sprint 5.
+- Endpoints existentes: `GET/POST/PATCH /tratamientos`, `GET/POST /presupuestos`, `GET/PATCH /presupuestos/:id` y `PATCH /presupuestos/:id/estado`.
 - Tablas: `tratamientos`, `presupuestos`, `presupuesto_items`.
-- Notas: presupuestos asociados a pacientes.
-- Estado: pendiente.
+- Notas: presupuestos asociados a pacientes, ítems, precios históricos, descuento y estados. No existe aún plan por sesiones ni versionado de un presupuesto aprobado.
+- Estado: parcial.
 
 ### pagos
 - Funcion: cobros, caja, comprobantes y deudas.
-- Endpoints: pendiente de definir en Sprint 6.
+- Endpoints existentes: `GET /pagos/cartera`, `GET /pagos/reporte`, `GET /pagos/reporte/detalle`, `GET /pagos/reporte/csv`, `GET/POST /pagos`, `GET /pagos/:id` y `PATCH /pagos/:id/anular`.
 - Tablas: `pagos`, `comprobantes`, `caja_movimientos`.
-- Notas: operaciones sensibles protegidas por autenticacion y trazabilidad.
-- Estado: pendiente.
+- Notas: soporta abonos, cartera, recibo interno, anulación y caja. Métodos Yape/Plin, apertura/cierre/arqueo diario y SUNAT siguen fuera del alcance actual.
+- Estado: parcial.
 
 ### inventario
 - Funcion: insumos y stock.
-- Endpoints: pendiente de definir en Sprint 7.
+- Endpoints existentes: `GET/POST/PATCH /inventario`, `GET /inventario/:id/movimientos` y `POST /inventario/:id/movimientos`.
 - Tablas: `insumos`, `inventario_movimientos`.
-- Notas: control de entradas, salidas y bajo stock.
-- Estado: pendiente.
+- Notas: controla altas, entradas, salidas, ajustes, stock mínimo y bajo stock; no maneja lotes, vencimiento ni consumo automático clínico.
+- Estado: parcial.
 
 ### panel
-- Funcion: indicadores del dia solo frontend.
-- Endpoints: consumira endpoints de modulos existentes.
+- Funcion: panel operativo e indicadores.
+- Endpoints existentes: `GET /bi/resumen`, `GET /bi/detalle` y `GET /bi/exportar`.
 - Tablas: no aplica directamente.
-- Notas: muestra datos del usuario unico autenticado.
-- Estado: pendiente.
+- Notas: consume BI y muestra indicadores, citas próximas y estados vacíos. La retícula y los accesos rápidos requieren unificación visual.
+- Estado: parcial.
 
 ### reportes
 - Funcion: reportes y exportaciones.
-- Endpoints: pendiente de definir en Sprint 8.
+- Endpoints existentes: `GET /bi/resumen`, `GET /bi/detalle`, `GET /bi/exportar`, además de los cortes financieros `/pagos/reporte`, `/pagos/reporte/detalle` y `/pagos/reporte/csv`.
 - Tablas: consultara datos de modulos existentes.
-- Notas: reportes protegidos por autenticacion obligatoria.
-- Estado: pendiente.
+- Notas: existen BI, detalle y CSV; faltan reportes consolidados de ingresos, tratamientos más realizados e inactividad con definición final.
+- Estado: parcial.
 
 ## Modelo de datos
 ### Convenciones generales
@@ -664,13 +666,13 @@ git push origin develop
 - Flujo backend: instalar dependencias, generar Prisma Client, ejecutar pruebas y compilar.
 - Flujo frontend: instalar dependencias, ejecutar pruebas y compilar.
 
-### Validacion local ejecutada
-- Backend: `npm run prisma:generate` ejecutado correctamente.
-- Backend: `npm test -- --runInBand` ejecutado correctamente.
-- Backend: `npm run build` ejecutado correctamente.
-- Frontend: `npm test -- --run` ejecutado correctamente.
-- Frontend: `npm run build` ejecutado correctamente.
-- Nota: `npm audit` reporto vulnerabilidades transitivas; quedan registradas como pendiente antes de produccion.
+### Validación local verificada el 2026-12-13
+- Backend: `npm test -- --runInBand` correcto: 10 suites, 55 pruebas.
+- Backend: `npm run build` y `npm run lint` correctos.
+- Frontend: `npm test -- --run` correcto: 16 archivos, 73 pruebas.
+- Frontend: `npm run build` y `npm run lint` correctos; el build advierte un bundle JavaScript mayor a 500 kB.
+- Backend HTTP/e2e y PostgreSQL: **No verificado en esta revisión**; se omitieron para no usar credenciales locales contra Supabase mientras la prueba de acceso queda pendiente.
+- `npm audit` actual: backend 1 crítica, 15 altas, 36 moderadas y 3 bajas; frontend 3 críticas, 4 altas y 9 moderadas. Reducir las cuatro críticas es tarea transversal antes de producción.
 
 ## Reglas de datos
 - El registro publico de usuarios debe permanecer desactivado en Supabase.
@@ -701,7 +703,7 @@ git push origin develop
 | 2026-10-12 | Usar Supabase Auth con validacion JWT en backend. | Delegar autenticacion en Supabase y proteger endpoints desde NestJS. |
 | 13/10/2026 | Sin tabla `profiles` ni roles | El sistema lo usa una sola persona |
 | 2026-10-12 | No usar Docker. | Cumplir restriccion tecnica del proyecto. |
-| 2026-10-12 | Mantener solo `docs/SPRINT.md` y `docs/DOCUMENTACION.md` como archivos de seguimiento. | Centralizar el estado del proyecto y evitar documentacion duplicada. |
+| 2026-12-13 | `DOCUMENTACION.md` es la verdad técnica del repositorio; `docs/obsidian` concentra producto, roadmap, decisiones y mejora. | Separar estado técnico verificable de planificación de producto sin perder bitácoras históricas. |
 | 2026-10-12 | Usar UUID como llave primaria en tablas del dominio. | Facilitar integracion con Supabase, seguridad y escalabilidad. |
 | 2026-10-12 | Usar borrado logico en tablas operativas principales. | Conservar trazabilidad y evitar perdida accidental de informacion clinica o administrativa. |
 | 2026-10-12 | Guardar precios historicos en items de presupuesto. | Evitar que cambios futuros del catalogo alteren presupuestos emitidos. |
@@ -728,7 +730,7 @@ git push origin develop
 
 El usuario autorizo avanzar ambos sprints y confirmo agenda para un solo odontologo y numeracion FDI. El trabajo esta en `codex/s3-s4-citas-historias`, creada desde `develop`. La migracion `20261018020000_sprints3_4_integridad_clinica` se aplico con `prisma migrate deploy` en Supabase. No hace falta ejecutar SQL manual para esta entrega. El script RLS inicial es repetible y conserva las restricciones clinicas nuevas.
 
-Validacion automatizada: 31 pruebas unitarias backend, 77 HTTP, 29 frontend y 2 pruebas PostgreSQL: 139 en total. Las pruebas de base de datos se ejecutan con rollback y verifican que no queden pacientes, citas, historias ni auditorias temporales. Comprueban reservas contiguas, rechazo de cruces, cancelacion, historia unica, evoluciones, FDI, auditoria con autor y valores anteriores/nuevos, restricciones de borrado y permisos. `npm run auth:check` verifico una cuenta confirmada, registro publico desactivado, 14 tablas con RLS, ningun acceso anonimo y escritura clinica directa bloqueada. Las compilaciones de ambos proyectos pasan. Se revisaron agenda y odontograma en navegador con datos ficticios y se corrigio el desbordamiento en pantalla estrecha.
+Validación histórica registrada el 2026-10-17: 31 pruebas unitarias backend, 77 HTTP, 29 frontend y 2 pruebas PostgreSQL. No es el resultado actual: para la evidencia reejecutada, consultar «Validación local verificada el 2026-12-13». La verificación actual de `auth:check` informó 18 tablas con RLS; sigue pendiente demostrar el aislamiento de una segunda cuenta autenticada en M0.
 
 ### Prueba manual pendiente
 
@@ -787,17 +789,15 @@ Cuando el modulo este implementado, importar su componente y agregar `Page: Labo
 
 Todos los módulos actuales tienen páginas funcionales. El aviso queda reservado para un módulo futuro que se registre en el catálogo sin componente `Page`.
 
-## Plan de mejoras y BI (2026-10-18)
+## Producto, decisiones y BI
 
-El usuario decidió descartar IA y enfocar la siguiente etapa en mejorar Pacientes, Citas e Historias clínicas e incorporar inteligencia de negocios dentro de Panel y Reportes. El [plan de mejoras y BI](PLAN_MEJORAS_BI.md) define las entregas M0–M5, dependencias, tareas de frontend/backend, criterios de aceptación y reglas de cálculo de indicadores. Existe una implementación inicial de M0–M4 con migración aplicada; la revisión final, aceptación e integración siguen pendientes. El [estado de avance](ESTADO_AVANCE.md) registra las comprobaciones realizadas y los pasos para retomar. Panel y Reportes ya tienen páginas de BI; su mención anterior como pantallas de construcción corresponde al estado previo a estas mejoras.
+La documentación activa del producto se mantiene en la [bóveda de Obsidian](obsidian/Dental%20System%20-%20Inicio.md). Allí se registran alcance, flujos, decisiones, backlog y las reglas vigentes de BI. Panel y Reportes consumen información real registrada; no incluyen IA, predicciones ni datos de demostración.
 
 ## Uso de agenda, historia clínica y BI
 
 El panel adopta una interfaz clínica con barra lateral azul petróleo, acentos verde azulado, indicadores, próximas citas y seguimiento. Sus tarjetas y puntos del gráfico abren registros del mismo corte de BI. La búsqueda superior abre Pacientes con el texto introducido. Los filtros Programadas/Confirmadas se aplican a las cinco próximas reservas; Agenda conserva el listado completo. La tarjeta «Próxima atención» muestra una reserva futura y no presupone que el paciente ya está en consulta. No se incorporan cifras financieras ni tratamientos de ejemplo.
 
-El seguimiento del proyecto se divide en [sprints de backend](SPRINTS_BACKEND.md) y [sprints de frontend](SPRINTS_FRONTEND.md), con un [índice general](SPRINT.md). Este rediseño pertenece a FE-8.
-
-**Apariencia en curso:** se aplicó una base visual común para navegación, formularios y panel. La aceptación clínica y visual final sigue pendiente; los ajustes posteriores deben actualizar [Apariencia pendiente](APARIENCIA_PENDIENTE.md) para que la documentación no contradiga al sistema.
+El estado funcional, decisiones de apariencia y tareas siguientes se mantienen en la bóveda de Obsidian para no duplicar bitácoras históricas dentro del repositorio.
 
 1. Iniciar sesión con la cuenta operativa. Buscar o registrar al paciente; nombres y apellidos son obligatorios, teléfono opcional. Las coincidencias por nombre o teléfono son avisos y permiten continuar si son personas distintas.
 2. En Citas → Horario y bloqueos, revisar y guardar el horario real. La propuesta inicial no se aplica automáticamente. Los cambios posteriores comienzan desde mañana y se rechazan si afectan citas pendientes; resolver esas citas explícitamente antes de cambiar la disponibilidad.
@@ -808,7 +808,7 @@ El seguimiento del proyecto se divide en [sprints de backend](SPRINTS_BACKEND.md
 
 Los formularios avisan al salir con cambios sin guardar. Ante conflictos de versión, conservar lo escrito, revisar la ficha vigente y decidir cómo incorporar los cambios; no se sobrescribe automáticamente otra edición. «Recargar historia» pide confirmar el descarte y restaura los formularios.
 
-Los indicadores reflejan estados registrados al consultar. La tasa de inasistencia usa únicamente citas ya iniciadas y abre el detalle de esas inasistencias. La ocupación cuenta la unión de intervalos reservados dentro del horario efectivo. Sin base de cálculo se muestra «Sin base de cálculo»; sin disponibilidad histórica suficiente, «No disponible». Consultar el [diccionario de indicadores](PLAN_MEJORAS_BI.md#definición-inicial-de-indicadores) para las reglas restantes.
+Los indicadores reflejan estados registrados al consultar. La tasa de inasistencia usa únicamente citas ya iniciadas y abre el detalle de esas inasistencias. La ocupación cuenta la unión de intervalos reservados dentro del horario efectivo. Sin base de cálculo se muestra «Sin base de cálculo»; sin disponibilidad histórica suficiente, «No disponible». Consultar el [diccionario de indicadores activo](obsidian/04%20Tecnico/Indicadores%20BI.md) para las reglas resumidas.
 
 Cada resumen de BI devuelve un corte común para tarjetas, gráficos, detalle y CSV. Expira a los cinco minutos o al reiniciar la API; se mantienen hasta diez cortes recientes por proceso. Un corte vencido devuelve HTTP 410 y requiere actualizar los indicadores. El detalle tiene 20 filas por página; CSV admite hasta 5000 filas y no incluye narrativas clínicas. Las consultas de resumen admiten periodos de 1 a 366 días, con un límite de 50000 filas analíticas.
 
@@ -848,6 +848,6 @@ npm --prefix backend run start:prod
 npm --prefix frontend run dev
 ```
 
-Abrir `http://localhost:5173`. La API usa `http://localhost:3000/api` salvo cambio explícito en la configuración local. `GET /api/health` comprueba el proceso y `GET /api/health/dependencias` comprueba PostgreSQL y Supabase Auth por separado. `npm --prefix backend run auth:check` verifica la cuenta y los permisos de las 17 tablas sin mostrar secretos. Si aparece `ENOTFOUND`, comprobar el estado del proyecto en Supabase; si está pausado o restaurándose, esperar a que vuelva a estar disponible antes de arrancar la API.
+Abrir `http://localhost:5173`. La API usa `http://localhost:3000/api` salvo cambio explícito en la configuración local. `GET /api/health` comprueba el proceso y `GET /api/health/dependencias` comprueba PostgreSQL y Supabase Auth por separado. `npm --prefix backend run auth:check` verifica la cuenta y RLS de 18 tablas sin mostrar secretos; no sustituye las pruebas de aislamiento de segunda cuenta definidas en M0. Si aparece `ENOTFOUND`, comprobar el estado del proyecto en Supabase; si está pausado o restaurándose, esperar a que vuelva a estar disponible antes de arrancar la API.
 
 La validación automatizada usa `npm test -- --runInBand`, `npm run test:e2e -- --runInBand` y `npm run test:db` desde backend, y `npm test -- --run` desde frontend. Las pruebas de PostgreSQL usan rollback y verifican ausencia de residuos. La aceptación manual y la integración por PR/CI siguen pendientes.
