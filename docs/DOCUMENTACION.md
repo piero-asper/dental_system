@@ -851,3 +851,15 @@ npm --prefix frontend run dev
 Abrir `http://localhost:5173`. La API usa `http://localhost:3000/api` salvo cambio explícito en la configuración local. `GET /api/health` comprueba el proceso y `GET /api/health/dependencias` comprueba PostgreSQL y Supabase Auth por separado. `npm --prefix backend run auth:check` verifica la cuenta y los permisos de las 17 tablas sin mostrar secretos. Si aparece `ENOTFOUND`, comprobar el estado del proyecto en Supabase; si está pausado o restaurándose, esperar a que vuelva a estar disponible antes de arrancar la API.
 
 La validación automatizada usa `npm test -- --runInBand`, `npm run test:e2e -- --runInBand` y `npm run test:db` desde backend, y `npm test -- --run` desde frontend. Las pruebas de PostgreSQL usan rollback y verifican ausencia de residuos. La aceptación manual y la integración por PR/CI siguen pendientes.
+
+## M0: seguridad y acceso único (2026-12-15)
+
+El trabajo de M0 quedó en `feature/sprint-0-seguridad` con la migración `20261212090000_sprint0_usuario_unico_rls`. La migración habilita RLS en las 18 tablas del dominio, crea una lista blanca de una única cuenta de Supabase Auth y usa políticas que validan esa cuenta. No modifica datos clínicos.
+
+En el proyecto de prueba se aplicaron las seis migraciones base y M0; la matriz de 24 comprobaciones fue correcta: sin sesión recibió 401, una segunda cuenta recibió 403 por la API y no obtuvo filas por RLS, y la cuenta autorizada recibió 200 para pacientes, historias, pagos e inventario por API y acceso directo. También se ensayaron la recuperación de la lista blanca y una restauración desde `pg_dump` en un esquema aislado.
+
+Producción recibió M0 después de un respaldo manual del esquema `public`, verificado con `pg_restore --list`. La lista blanca de producción se cargó antes de probar la aplicación. La comprobación fue local contra producción: una cuenta autorizada inició sesión y abrió Pacientes. No se publicó un proveedor remoto durante esta validación.
+
+En el plan Free no hay respaldo automático; un respaldo manual verificado es prerrequisito de futuros cambios de producción. No se deben ejecutar operaciones de Supabase en la ventana de mantenimiento informada del 15 de diciembre entre 09:15 y 10:15. La nota operativa, el procedimiento de recuperación y el riesgo residual están en [M0 - Seguridad y acceso único](obsidian/M0%20-%20Seguridad%20y%20acceso%20%C3%BAnico.md).
+
+El guard M0 valida tokens con `SUPABASE_AUTH_KEY`, una clave pública, y deja las claves de servicio para utilidades administrativas. Una conexión de base de datos de servidor puede eludir RLS, por lo que las URLs de PostgreSQL se mantienen exclusivamente en backend. Las utilidades administrativas que dependan de `SUPABASE_SERVICE_ROLE_KEY` deben volver a validar una clave activa antes de usarse.

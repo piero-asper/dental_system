@@ -19,10 +19,10 @@ if (missing.length > 0) {
 
 if (missing.length === 0) {
   const targets = [
-    { name: 'pacientes', api: '/pacientes?pagina=1&limite=1', table: 'pacientes', query: `id=eq.${encodeURIComponent(process.env.TEST_PACIENTE_ID)}` },
+    { name: 'pacientes', api: '/pacientes?pagina=1&tamanoPagina=1', table: 'pacientes', query: `id=eq.${encodeURIComponent(process.env.TEST_PACIENTE_ID)}` },
     { name: 'historias', api: `/historias-clinicas/${encodeURIComponent(process.env.TEST_PACIENTE_ID)}`, table: 'historias_clinicas', query: `paciente_id=eq.${encodeURIComponent(process.env.TEST_PACIENTE_ID)}` },
-    { name: 'pagos', api: '/pagos?pagina=1&limite=1', table: 'pagos', query: `id=eq.${encodeURIComponent(process.env.TEST_PAGO_ID)}` },
-    { name: 'inventario', api: '/inventario?pagina=1&limite=1', table: 'insumos', query: `id=eq.${encodeURIComponent(process.env.TEST_INSUMO_ID)}` }
+    { name: 'pagos', api: '/pagos?pagina=1&tamanoPagina=1', table: 'pagos', query: `id=eq.${encodeURIComponent(process.env.TEST_PAGO_ID)}` },
+    { name: 'inventario', api: '/inventario?pagina=1&tamanoPagina=1', table: 'insumos', query: `id=eq.${encodeURIComponent(process.env.TEST_INSUMO_ID)}` }
   ];
 
   const scenarios = [

@@ -53,7 +53,8 @@ export class AppController {
 
   private async checkSupabaseAuthentication(): Promise<void> {
     const url = this.config?.get<string>('SUPABASE_URL');
-    const key = this.config?.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+    const key = this.config?.get<string>('SUPABASE_AUTH_KEY')
+      ?? this.config?.get<string>('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!url || !key) {
       throw new Error('Supabase no está configurado.');

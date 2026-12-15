@@ -41,7 +41,11 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
-    const apiKey = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+    // Validating a user's bearer token does not require a privileged Supabase
+    // key. Prefer the publishable key and retain the legacy variable only as a
+    // compatibility fallback for existing deployments.
+    const apiKey = this.configService.get<string>('SUPABASE_AUTH_KEY')
+      ?? this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!supabaseUrl || !apiKey) {
       throw new ServiceUnavailableException('Servicio de autenticacion no configurado.');
