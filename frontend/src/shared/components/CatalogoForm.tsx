@@ -3,18 +3,18 @@ import { UnsavedChanges, confirmDiscard } from './UnsavedChanges';
 
 export type CatalogoRegistro = {
   id: string; codigo: string; nombre: string; descripcion: string | null; activo: boolean; updatedAt: string;
-  precioBase?: string; unidadMedida?: string; stockMinimo?: string;
+  precioBase?: string; unidadMedida?: string; stockMinimo?: string; stockActual?: string;
 };
 export type CatalogoInput = {
   nombre: string; descripcion: string | null; activo: boolean;
-  precioBase?: string; unidadMedida?: string; stockMinimo?: string; version?: string;
+  precioBase?: string; unidadMedida?: string; stockInicial?: string; version?: string;
 };
 export function CatalogoForm({ tipo, registro, onSave, onClose }: {
   tipo: 'tratamiento' | 'insumo'; registro?: CatalogoRegistro;
   onSave: (values: CatalogoInput) => Promise<void>; onClose: () => void;
 }) {
   const [initial] = useState({ nombre: registro?.nombre ?? '', descripcion: registro?.descripcion ?? '',
-    activo: registro?.activo ?? true, precioBase: registro?.precioBase ?? '', unidadMedida: registro?.unidadMedida ?? 'unidad', stockMinimo: registro?.stockMinimo ?? '0' });
+    activo: registro?.activo ?? true, precioBase: registro?.precioBase ?? '', unidadMedida: registro?.unidadMedida ?? 'unidad', stockInicial: '0' });
   const [values, setValues] = useState(initial), [saving, setSaving] = useState(false), [error, setError] = useState('');
   const change = (field: keyof typeof values, value: string | boolean) => setValues((current) => ({ ...current, [field]: value }));
   async function submit(event: FormEvent) {
@@ -22,7 +22,7 @@ export function CatalogoForm({ tipo, registro, onSave, onClose }: {
     setSaving(true); setError('');
     try {
       await onSave({ nombre: values.nombre.trim(), descripcion: values.descripcion.trim() || null, activo: values.activo,
-        ...(tipo === 'tratamiento' ? { precioBase: values.precioBase } : { unidadMedida: values.unidadMedida.trim(), stockMinimo: values.stockMinimo }),
+        ...(tipo === 'tratamiento' ? { precioBase: values.precioBase } : { unidadMedida: values.unidadMedida, ...(!registro ? { stockInicial: values.stockInicial } : {}) }),
         ...(registro ? { version: registro.updatedAt } : {}) });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar. Tus datos siguen aquí.'); }
     finally { setSaving(false); }
@@ -34,12 +34,12 @@ export function CatalogoForm({ tipo, registro, onSave, onClose }: {
       {registro && <p className="field-hint full-width">Código asignado automáticamente: <strong>{registro.codigo}</strong></p>}
       <label>Nombre *<input required maxLength={150} value={values.nombre} onChange={(e) => change('nombre', e.target.value)} /></label>
       {tipo === 'tratamiento' ? <label>Precio base *<input required type="number" min="0" max="9999999999.99" step="0.01" value={values.precioBase} onChange={(e) => change('precioBase', e.target.value)} /></label> : <>
-        <label>Unidad de medida *<input required maxLength={30} value={values.unidadMedida} onChange={(e) => change('unidadMedida', e.target.value)} /></label>
-        <label>Existencia mínima *<input required type="number" min="0" max="9999999999.99" step="0.01" value={values.stockMinimo} onChange={(e) => change('stockMinimo', e.target.value)} /></label>
+        <label>Unidad de medida *<select value={values.unidadMedida} onChange={(e) => change('unidadMedida', e.target.value)}><option value="unidad">Unidad</option><option value="caja">Caja</option><option value="paquete">Paquete</option><option value="rollo">Rollo</option><option value="botella">Botella</option><option value="frasco">Frasco</option><option value="mililitro">Mililitro</option><option value="litro">Litro</option><option value="gramo">Gramo</option><option value="kilogramo">Kilogramo</option><option value="metro">Metro</option></select></label>
+        {registro ? <label>Stock actual<input disabled value={`${registro.stockActual ?? '0'} ${registro.unidadMedida ?? ''}`.trim()} /></label> : <label>Stock inicial *<input required type="number" min="0" max="9999999999.99" step="0.01" value={values.stockInicial} onChange={(e) => change('stockInicial', e.target.value)} /></label>}
       </>}
       <label className="full-width">Descripción<textarea maxLength={2000} value={values.descripcion} onChange={(e) => change('descripcion', e.target.value)} /></label>
     </div><label className="checkbox-label"><input type="checkbox" checked={values.activo} onChange={(e) => change('activo', e.target.checked)} />{tipo === 'tratamiento' ? 'Tratamiento activo' : 'Insumo activo'}</label></fieldset>
-    {tipo === 'insumo' && <p className="field-hint">Las existencias se registran mediante movimientos. La unidad se conserva después del primer movimiento.</p>}
+    {tipo === 'insumo' && <p className="field-hint">{registro ? 'Para modificar existencias, registra un movimiento. La unidad se conserva después del primer movimiento.' : 'El stock inicial se registrará como una entrada en el historial del insumo.'}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
     <div className="form-actions"><button className="primary-button" disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
       <button type="button" className="secondary-button" disabled={saving} onClick={() => { if (confirmDiscard()) onClose(); }}>Cancelar</button></div>
