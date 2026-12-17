@@ -53,3 +53,56 @@ Estado guardado el 16 de diciembre de 2026:
 - El backend requiere una configuración local no versionada. Para validar sesiones, `SUPABASE_AUTH_KEY` debe contener la misma clave pública que el frontend usa como `VITE_SUPABASE_ANON_KEY`. No copiar ni versionar archivos `.env`.
 - Las claves de servicio probadas durante la sesión no fueron aceptadas por el API Gateway. La aplicación normal no depende de ellas para validar sesiones; las utilidades administrativas que sí las necesitan deben volver a verificarse antes de usarse.
 - Antes de abrir el PR, ejecutar `git status --short` y confirmar que no aparece ningún `.env`, respaldo, token, clave o archivo temporal.
+
+### Pasos exactos para reanudar
+
+1. En la otra computadora, obtener la rama publicada:
+
+   ```powershell
+   git clone https://github.com/piero-asper/dental_system.git
+   Set-Location dental_system
+   git switch --track origin/feature/sprint-0-seguridad
+   ```
+
+   Si el repositorio ya existe, usar `git fetch origin` y después `git switch feature/sprint-0-seguridad`.
+
+2. Crear los archivos locales desde los ejemplos; estos archivos no se suben a Git:
+
+   ```powershell
+   Copy-Item backend/.env.example backend/.env
+   Copy-Item frontend/.env.example frontend/.env
+   ```
+
+3. Completar los valores de producción manualmente en los `.env`, sin pegarlos en chats ni commits:
+
+   - En `frontend/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_API_URL=http://127.0.0.1:3000/api`.
+   - En `backend/.env`: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_AUTH_KEY`, `NODE_ENV`, `PORT` y `CORS_ORIGIN`.
+   - `SUPABASE_AUTH_KEY` debe ser exactamente la misma clave pública usada en `VITE_SUPABASE_ANON_KEY`.
+   - Si se usa el frontend en el puerto 5176, añadir `http://127.0.0.1:5176` a `CORS_ORIGIN`. En un equipo sin otro servidor local, usar el puerto 5173 evita ese ajuste.
+   - No ejecutar `prisma migrate deploy` contra producción: M0 ya está aplicada. Usar `npx prisma migrate status` solo si se necesita comprobar el estado.
+
+4. Instalar dependencias y arrancar en dos terminales:
+
+   ```powershell
+   Set-Location backend
+   npm ci
+   npm run start:dev
+   ```
+
+   ```powershell
+   Set-Location frontend
+   npm ci
+   npm run dev
+   ```
+
+5. Abrir el navegador en la URL que indique Vite, iniciar sesión con la cuenta que está en la lista blanca y abrir Pacientes. Si el backend no inicia, comprobar primero que el puerto 3000 no esté ocupado. Si el frontend usa un puerto distinto de 5173, ajustar CORS como se indicó antes.
+
+6. Antes de continuar código, comprobar el estado y crear el PR en borrador cuando corresponda:
+
+   ```powershell
+   git status --short
+   git push -u origin feature/sprint-0-seguridad
+   gh pr create --draft --base develop --head feature/sprint-0-seguridad --title "feat(security): M0 acceso único y RLS"
+   ```
+
+El PR no se creó automáticamente; la rama ya está disponible en GitHub. Revisar el diff y los checks antes de fusionarlo hacia `develop`.
