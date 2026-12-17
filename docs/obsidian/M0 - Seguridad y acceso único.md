@@ -41,3 +41,15 @@ El riesgo de que una sesión ausente o una segunda cuenta lea datos clínicos po
 La validación de sesión del runtime M0 usa `SUPABASE_AUTH_KEY`, una clave pública de Supabase, junto con el token de usuario. No necesita privilegios de administrador para validar un token. Las utilidades administrativas que todavía usan `SUPABASE_SERVICE_ROLE_KEY` permanecen fuera del flujo normal y deben volver a validarse con una clave de servicio activa antes de usarse.
 
 No se registran en esta nota contraseñas, claves, URLs completas, tokens, UUIDs ni datos clínicos.
+
+## Continuar desde otro equipo
+
+Estado guardado el 16 de diciembre de 2026:
+
+- La rama de trabajo es `feature/sprint-0-seguridad`; contiene los commits locales de M0 y debe usarse para retomar o abrir el PR hacia `develop`.
+- La migración M0 ya está aplicada en producción. No ejecutar de nuevo SQL base ni crear una migración alternativa.
+- La cuenta de producción incluida actualmente en la lista blanca es la cuenta nueva creada durante la validación. El UID no se registra en Git; para cambiarla o recuperar acceso, seguir el procedimiento de esta nota desde el SQL Editor de producción.
+- El backend M0 se validó localmente contra producción en el puerto 3000 y el frontend local en el puerto 5176. Antes de iniciar procesos en un equipo nuevo, cerrar procesos antiguos que usen esos puertos.
+- El backend requiere una configuración local no versionada. Para validar sesiones, `SUPABASE_AUTH_KEY` debe contener la misma clave pública que el frontend usa como `VITE_SUPABASE_ANON_KEY`. No copiar ni versionar archivos `.env`.
+- Las claves de servicio probadas durante la sesión no fueron aceptadas por el API Gateway. La aplicación normal no depende de ellas para validar sesiones; las utilidades administrativas que sí las necesitan deben volver a verificarse antes de usarse.
+- Antes de abrir el PR, ejecutar `git status --short` y confirmar que no aparece ningún `.env`, respaldo, token, clave o archivo temporal.
