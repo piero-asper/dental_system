@@ -1,9 +1,10 @@
-import { CanActivate, ExecutionContext, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AuthUser } from '../types/auth-user.type';
+import { ResultadoAccesoUsuario, UsuarioAutorizadoService } from '../access/usuario-autorizado.service';
 
 type SupabaseUser = {
   id: string;
@@ -14,9 +15,12 @@ type SupabaseUser = {
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
+  private readonly logger = new Logger(JwtAuthGuard.name);
+
   constructor(
     private readonly reflector: Reflector,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly usuarioAutorizadoService: UsuarioAutorizadoService
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -37,7 +41,11 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
-    const apiKey = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+    // Validating a user's bearer token does not require a privileged Supabase
+    // key. Prefer the publishable key and retain the legacy variable only as a
+    // compatibility fallback for existing deployments.
+    const apiKey = this.configService.get<string>('SUPABASE_AUTH_KEY')
+      ?? this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!supabaseUrl || !apiKey) {
       throw new ServiceUnavailableException('Servicio de autenticacion no configurado.');
@@ -72,6 +80,22 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!user || typeof user.id !== 'string' || !user.id || user.role !== 'authenticated' || user.is_anonymous) {
       throw new UnauthorizedException('Cuenta de acceso invalida.');
+    }
+
+    let acceso: ResultadoAccesoUsuario;
+    try {
+      acceso = await this.usuarioAutorizadoService.verificarAcceso(user.id);
+    } catch {
+      throw new ServiceUnavailableException('No se pudo validar el acceso autorizado.');
+    }
+
+    if (!acceso.configurado) {
+      this.logger.warn('AUTHORIZED_USER_NOT_CONFIGURED');
+      throw new ForbiddenException('Acceso denegado.');
+    }
+
+    if (!acceso.autorizado) {
+      throw new ForbiddenException('Acceso denegado.');
     }
 
     request.user = { authUserId: user.id, email: user.email };

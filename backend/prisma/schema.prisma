@@ -384,3 +384,12 @@ model InventarioMovimiento {
   @@map("inventario_movimientos")
 }
 
+model ConfiguracionAccesoUsuario {
+  singleton  Boolean  @id @default(true)
+  authUserId String   @unique @map("auth_user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("configuracion_acceso_usuario")
+}
+

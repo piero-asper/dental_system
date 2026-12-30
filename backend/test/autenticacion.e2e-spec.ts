@@ -7,6 +7,7 @@ import { buildSwaggerConfig } from '../src/config/swagger.config';
 import request = require('supertest');
 import { AppController } from '../src/app.controller';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
+import { UsuarioAutorizadoService } from '../src/common/access/usuario-autorizado.service';
 import { AutenticacionController } from '../src/modulos/autenticacion/autenticacion.controller';
 
 describe('Autenticacion HTTP', () => {
@@ -17,12 +18,14 @@ describe('Autenticacion HTTP', () => {
     SUPABASE_SERVICE_ROLE_KEY: 'test-server-api-key'
   };
   const user = { id: 'd858141e-5786-48b7-8329-14ccebe10772', email: 'clinica@example.com', role: 'authenticated' };
+  const usuarioAutorizadoService = { verificarAcceso: jest.fn() };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [AppController, AutenticacionController],
       providers: [
         { provide: ConfigService, useValue: { get: (key: string) => config[key] } },
+        { provide: UsuarioAutorizadoService, useValue: usuarioAutorizadoService },
         { provide: APP_GUARD, useClass: JwtAuthGuard }
       ]
     }).compile();
@@ -30,7 +33,10 @@ describe('Autenticacion HTTP', () => {
     app.setGlobalPrefix('api');
     await app.init();
   });
-  beforeEach(() => { fetchMock = jest.spyOn(globalThis, 'fetch'); });
+  beforeEach(() => {
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+    usuarioAutorizadoService.verificarAcceso.mockResolvedValue({ configurado: true, autorizado: true });
+  });
   afterEach(() => { fetchMock.mockRestore(); });
   afterAll(async () => { await app.close(); });
 
@@ -83,5 +89,17 @@ describe('Autenticacion HTTP', () => {
   it('rechaza acceso cuando falla la red', async () => {
     fetchMock.mockRejectedValue(new Error('Network unavailable'));
     await request(app.getHttpServer()).get('/api/autenticacion/sesion').auth('token', { type: 'bearer' }).expect(503);
+  });
+
+  it('deniega toda sesion si la lista blanca esta vacia', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify(user)));
+    usuarioAutorizadoService.verificarAcceso.mockResolvedValue({ configurado: false, autorizado: false });
+    await request(app.getHttpServer()).get('/api/autenticacion/sesion').auth('token', { type: 'bearer' }).expect(403);
+  });
+
+  it('deniega una segunda cuenta autenticada no incluida en la lista blanca', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ...user, id: 'd5e4a933-8515-4c88-8f89-74d455c29461' })));
+    usuarioAutorizadoService.verificarAcceso.mockResolvedValue({ configurado: true, autorizado: false });
+    await request(app.getHttpServer()).get('/api/autenticacion/sesion').auth('second-token', { type: 'bearer' }).expect(403);
   });
 });

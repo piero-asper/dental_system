@@ -10,6 +10,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   error: string | null;
+  accessDenied: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [restoring, setRestoring] = useState(true);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const previousUserId = useRef<string | undefined>(undefined);
 
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const user = verified?.token === token ? verified?.user ?? null : null;
   useEffect(() => {
     setVerified(null);
+    setAccessDenied(false);
     if (!token) {
       setChecking(false);
       return;
@@ -94,6 +97,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(null);
           queryClient.clear();
           setError('Tu sesión venció. Vuelve a iniciar sesión.');
+        } else if (cause instanceof ApiError && cause.status === 403) {
+          setAccessDenied(true);
+          setError('Esta cuenta no tiene permiso para acceder a la clínica. Inicia sesión con la cuenta autorizada.');
         } else {
           setError('No pudimos verificar tu sesión. Comprueba la conexión e intenta nuevamente.');
         }
@@ -125,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   }, [queryClient]);
 
-  return <AuthContext.Provider value={{ session, user, loading: restoring || checking || Boolean(token && !user && !error), error, signIn, signOut, retry: () => setAttempt((value) => value + 1) }}>
+  return <AuthContext.Provider value={{ session, user, loading: restoring || checking || Boolean(token && !user && !error), error, accessDenied, signIn, signOut, retry: () => setAttempt((value) => value + 1) }}>
     {children}
   </AuthContext.Provider>;
 }

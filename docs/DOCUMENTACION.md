@@ -9,7 +9,7 @@ Sistema web profesional para la gestión integral de una clínica dental. Permit
 - Base de datos: PostgreSQL en Supabase.
 - ORM: Prisma.
 - Autenticacion: Supabase Auth.
-- Autorizacion: usuario unico autenticado por Supabase Auth, validacion de JWT en backend y Row Level Security simple para usuarios autenticados.
+- Autorización mediante JWT, lista blanca de usuario único en el backend y RLS en Supabase.
 - Archivos: Supabase Storage.
 - Documentacion API: Swagger.
 - Pruebas: Jest.
@@ -17,7 +17,7 @@ Sistema web profesional para la gestión integral de una clínica dental. Permit
 - Contenedores: Compose/Podman para ejecución local y despliegue; PostgreSQL y autenticación continúan en Supabase.
 
 ## Usuarios
-Sistema de usuario único (sin roles). El registro público y el acceso anonimo estan desactivados en Supabase. Existe una cuenta operativa con correo confirmado, creada manualmente y verificada durante Sprint 1. Tiene acceso total al sistema. El usuario confirmo la prueba real de acceso, persistencia al recargar y cierre de sesion.
+La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. El registro público y el acceso anónimo están desactivados.
 
 ## Estructura del proyecto
 ```text
@@ -61,7 +61,7 @@ sistema-dental/
 - Frontend usa solamente la anon key de Supabase cuando sea necesaria para autenticacion.
 - Commits convencionales.
 - Ramas: `main`, `develop`, `feature/*`.
-- Seguridad con validacion de entradas, RLS simple para usuarios autenticados y auditoria en historias clinicas.
+- Seguridad con validacion de entradas, RLS para la única cuenta autorizada y auditoria en historias clinicas.
 - Pruebas unitarias por servicio y pruebas e2e en flujos criticos.
 - Definition of Done: codigo revisado, probado y documentado en Swagger.
 
@@ -168,7 +168,8 @@ Tambien se recomienda proteger `develop` para evitar commits directos y mantener
 - `DATABASE_URL`
 - `DIRECT_URL`
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_AUTH_KEY` (clave pública para validar sesiones)
+- `SUPABASE_SERVICE_ROLE_KEY` (solo para utilidades administrativas)
 - `PORT`
 - `NODE_ENV`
 - `CORS_ORIGIN`
@@ -183,19 +184,18 @@ En desarrollo local, `CORS_ORIGIN` admite una lista de orígenes separada por co
 ## Configuracion inicial de Supabase
 - Crear un proyecto en Supabase desde la cuenta de la clinica.
 - Copiar la URL del proyecto en `SUPABASE_URL` y `VITE_SUPABASE_URL`.
-- Copiar la anon key en `VITE_SUPABASE_ANON_KEY`.
+- Configurar la clave pública del proyecto en `VITE_SUPABASE_ANON_KEY` y `SUPABASE_AUTH_KEY`.
 - Copiar la service role key solo en `backend/.env` como `SUPABASE_SERVICE_ROLE_KEY`.
 - No se requiere `SUPABASE_JWT_SECRET`: el backend verifica el token consultando Supabase Auth con las claves de firma vigentes del proyecto.
 - Copiar la cadena de conexion transaccional en `DATABASE_URL`.
 - Copiar la cadena directa en `DIRECT_URL`.
-- Ejecutar migraciones Prisma cuando existan credenciales reales.
-- Ejecutar `backend/scripts/supabase-rls.sql` despues de crear las tablas.
+- En un entorno nuevo aplicar las migraciones versionadas de Prisma. La migración M0 incluye RLS. No ejecutar el script histórico `supabase-rls.sql` ni repetir la migración en producción.
 
 ### Cuenta de acceso (Sprint 1)
 1. En Supabase, abrir Authentication -> Sign In / Providers, desactivar Allow new users to sign up y guardar. Mantener el acceso con correo habilitado y el acceso anonimo desactivado.
 2. En Authentication -> Users -> Add user -> Create new user, crear la cuenta operativa con correo y contraseña. Confirmar la cuenta con Auto Confirm User si aparece esa opcion.
 3. Guardar la contraseña fuera del repositorio; nunca incluirla en archivos de seguimiento ni chats.
-4. Ejecutar `npm run auth:check` desde backend: debe mostrar registro publico desactivado, exactamente una cuenta y las 18 tablas de dominio con RLS. La comprobación actual no demuestra aislamiento entre cuentas autenticadas: M0 debe cerrar esas políticas al usuario autorizado.
+4. Configurar la única fila de `configuracion_acceso_usuario` con el UUID autorizado y ejecutar `npm run auth:check` en backend. Debe confirmar el registro cerrado, una única cuenta autorizada y activa con correo confirmado y las políticas de las 18 tablas.
 5. Con ambos servidores locales activos, abrir `/pacientes` sin sesion: debe redirigir a `/login`. Ingresar con la cuenta, comprobar el retorno a pacientes, recargar y verificar que se conserva la sesion. Cerrar sesion y comprobar que las rutas privadas vuelven a exigir acceso.
 6. Si el backend no responde, la aplicacion bloquea el acceso y permite reintentar la verificacion de sesion.
 
@@ -310,7 +310,7 @@ Si GitHub ya elimino la rama remota, omitir el ultimo comando. Cerrar el sprint 
 - Proteger reportes con autenticacion obligatoria.
 
 ## Requisitos no funcionales
-- Seguridad: autenticacion obligatoria en endpoints privados y RLS simple para usuarios autenticados.
+- Seguridad: autenticacion obligatoria en endpoints privados y RLS para la única cuenta autorizada.
 - Privacidad: no exponer secretos ni datos sensibles fuera del backend.
 - Auditoria: registrar cambios relevantes en historias clinicas y operaciones sensibles.
 - Mantenibilidad: arquitectura modular por capas y separacion estricta frontend/backend.
@@ -391,7 +391,7 @@ Si GitHub ya elimino la rama remota, omitir el ultimo comando. Cerrar el sprint 
 - Cierre de sesion del navegador actual (`scope: local`); los JWT ya emitidos conservan su vigencia hasta expirar.
 - RLS protege las consultas por la API de Supabase. Prisma usa una conexion de servidor; la autorizacion de los endpoints que utilicen Prisma se aplica con el guard global.
 - Pruebas HTTP: `npm run test:e2e -- --runInBand` en backend, sin requerir base de datos ni credenciales reales.
-- Diagnostico de solo lectura: `npm run auth:check` en backend (Node.js 22+). Muestra configuracion de acceso, cantidad de cuentas y estado de RLS, sin mostrar credenciales.
+- Diagnostico de solo lectura: `npm run auth:check` en backend (Node.js 22+). Muestra configuracion de acceso, coincidencia de la cuenta autorizada y estado de RLS, sin mostrar credenciales.
 - Tablas: no aplica; se usa Supabase Auth sin tabla `profiles`.
 - Notas: backend validara JWT emitido por Supabase Auth. El registro público debe estar desactivado en Supabase.
 - Estado: terminado para la entrega `v0.1.0`, con pruebas automatizadas, validacion manual y flujo de integracion por Pull Request.
@@ -471,7 +471,7 @@ git push origin develop
 - Superficies: GENERAL, MESIAL, DISTAL, VESTIBULAR, LINGUAL, PALATINA, OCLUSAL e INCISAL. Estados: SANO, CARIES, RESTAURADO, AUSENTE, FRACTURADO, ENDODONCIA, CORONA, IMPLANTE y EXTRACCION_INDICADA. Un solo registro por pieza/superficie; sin registro significa sin evaluar. Un hallazgo sano en una superficie no equivale a evaluar toda la pieza.
 - Cada INSERT/UPDATE clinico genera auditoria en PostgreSQL dentro de la misma transaccion. Guarda tabla, registro, accion, valores JSON anteriores/nuevos y `auth_user_id`, obtenido del usuario verificado por el guard y transmitido con `set_config` local a la transaccion. No se aceptan identificadores de autor en el body.
 - Triggers impiden borrar historias, evoluciones y piezas, y modificar/borrar auditorias. La auditoria incluye los antecedentes y notas completas; se consulta solo en rutas autenticadas con `Cache-Control: no-store`.
-- RLS está activa en las tablas clínicas y `anon` no tiene permisos. **Riesgo vigente:** las políticas actuales permiten acceso a cualquier cuenta `authenticated`; todavía no existe aislamiento por lista blanca. M0 sustituirá esas políticas y reforzará el guard del backend.
+- La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos.
 - Todos los PATCH requieren `version` con el `updatedAt` del registro editado. Un 409 conserva el formulario: recargar historia y reabrir la edicion tras revisar los cambios.
 - Acceso desde el menu, la ficha del paciente y las citas mediante `/historias-clinicas?pacienteId=UUID`.
 - Estado: implementado y probado; pendiente aceptacion manual e integracion por PR.
@@ -728,9 +728,9 @@ git push origin develop
 
 ## Validacion y entrega de los Sprints 3 y 4 (2026-10-17)
 
-El usuario autorizo avanzar ambos sprints y confirmo agenda para un solo odontologo y numeracion FDI. El trabajo esta en `codex/s3-s4-citas-historias`, creada desde `develop`. La migracion `20261018020000_sprints3_4_integridad_clinica` se aplico con `prisma migrate deploy` en Supabase. No hace falta ejecutar SQL manual para esta entrega. El script RLS inicial es repetible y conserva las restricciones clinicas nuevas.
+El usuario autorizo avanzar ambos sprints y confirmo agenda para un solo odontologo y numeracion FDI. El trabajo esta en `codex/s3-s4-citas-historias`, creada desde `develop`. La migracion `20261018020000_sprints3_4_integridad_clinica` se aplico con `prisma migrate deploy` en Supabase. No hace falta ejecutar SQL manual para esta entrega. M0 sustituyó el script inicial por una migración de Prisma.
 
-Validación histórica registrada el 2026-10-17: 31 pruebas unitarias backend, 77 HTTP, 29 frontend y 2 pruebas PostgreSQL. No es el resultado actual: para la evidencia reejecutada, consultar «Validación local verificada el 2026-12-13». La verificación actual de `auth:check` informó 18 tablas con RLS; sigue pendiente demostrar el aislamiento de una segunda cuenta autenticada en M0.
+Validación histórica registrada el 2026-10-17: 31 pruebas unitarias backend, 77 HTTP, 29 frontend y 2 pruebas PostgreSQL. No es el resultado actual: para la evidencia reejecutada, consultar «Validación local verificada el 2026-12-13». El aislamiento de la segunda cuenta se comprobó posteriormente en M0.
 
 ### Prueba manual pendiente
 
@@ -845,9 +845,15 @@ npm --prefix backend run start:prod
 ```
 
 ```powershell
-npm --prefix frontend run dev
+npm --prefix frontend run dev -- --port 5173 --strictPort
 ```
 
 Abrir `http://localhost:5173`. La API usa `http://localhost:3000/api` salvo cambio explícito en la configuración local. `GET /api/health` comprueba el proceso y `GET /api/health/dependencias` comprueba PostgreSQL y Supabase Auth por separado. `npm --prefix backend run auth:check` verifica la cuenta y RLS de 18 tablas sin mostrar secretos; no sustituye las pruebas de aislamiento de segunda cuenta definidas en M0. Si aparece `ENOTFOUND`, comprobar el estado del proyecto en Supabase; si está pausado o restaurándose, esperar a que vuelva a estar disponible antes de arrancar la API.
 
 La validación automatizada usa `npm test -- --runInBand`, `npm run test:e2e -- --runInBand` y `npm run test:db` desde backend, y `npm test -- --run` desde frontend. Las pruebas de PostgreSQL usan rollback y verifican ausencia de residuos. La aceptación manual y la integración por PR/CI siguen pendientes.
+
+## M0 — Seguridad y acceso único
+
+La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. Ante un 403, la interfaz ofrece cambiar de cuenta. Ante un error de conexión, permite reintentar.
+
+La migración M0 ya se aplicó en prueba y producción. La API se validó localmente. Consultar [la evidencia de la fase 1 y las instrucciones de operación](obsidian/M0%20-%20Seguridad%20y%20acceso%20%C3%BAnico.md).

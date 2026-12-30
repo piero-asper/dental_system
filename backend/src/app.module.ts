@@ -4,6 +4,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { UsuarioAutorizadoService } from './common/access/usuario-autorizado.service';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { validateEnv } from './config/env.validation';
 import { AutenticacionController } from './modulos/autenticacion/autenticacion.controller';
@@ -31,6 +32,7 @@ import { PagosModule } from './modulos/pagos/pagos.module';
   ],
   controllers: [AppController, AutenticacionController],
   providers: [
+    UsuarioAutorizadoService,
     {
       provide: APP_FILTER,
       useClass: HttpExceptionFilter

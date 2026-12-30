@@ -4,7 +4,7 @@ const requiredVariables = [
   'DATABASE_URL',
   'DIRECT_URL',
   'SUPABASE_URL',
-  'SUPABASE_SERVICE_ROLE_KEY',
+  'SUPABASE_AUTH_KEY',
   'CORS_ORIGIN'
 ] as const;
 

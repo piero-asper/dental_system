@@ -1,7 +1,7 @@
 ---
 tipo: producto
 estado: activo
-actualizado: 2026-12-12
+actualizado: 2026-12-30
 ---
 
 # Plan de producto clínico
@@ -18,11 +18,9 @@ El núcleo inicial cubre pacientes, anamnesis, odontograma, evoluciones, presupu
 - La edad se calcula desde `fechaNacimiento` al consultar o mostrar datos; **no se persiste como columna**.
 - No se incluyen contraseñas, tokens ni datos clínicos reales en esta bóveda ni en archivos `.env`.
 
-## Riesgo crítico #1 — Acceso a datos sensibles
+## Acceso a datos sensibles
 
-La RLS actual está activa y bloquea a `anon`, pero `backend/scripts/supabase-rls.sql` crea políticas con `USING (true)` para todo usuario autenticado: concede lectura de información clínica a cualquier cuenta autenticada y acceso completo a varias tablas no clínicas. Esto **no es aceptable** incluso con un solo usuario.
-
-Antes de ampliar datos sensibles se debe completar M0: lista blanca de un único `authUserId`, validación en API y políticas RLS cerradas para cualquier otra cuenta. La comprobación `auth:check` debe confirmar una única cuenta operativa autorizada. Esta medida está planificada, no desplegada: la RLS actual admite a cualquier cuenta autenticada.
+La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. El diagnóstico de solo lectura `npm run auth:check` comprueba la configuración. Consultar [[M0 - Seguridad y acceso único]] para la evidencia de la fase 1.
 
 ## Decisiones de diseño
 
