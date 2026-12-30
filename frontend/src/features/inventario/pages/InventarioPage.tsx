@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { type MouseEvent, type ReactNode, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Boxes, History, PackagePlus, Pencil, Search, TriangleAlert } from 'lucide-react';
+import { Boxes, History, PackagePlus, Pencil, Search, TriangleAlert, X } from 'lucide-react';
 import { CatalogoForm } from '@/shared/components/CatalogoForm';
 import { ListaPaginacion } from '@/shared/components/ListaPaginacion';
 import { RequestError } from '@/shared/components/RequestError';
@@ -22,10 +22,10 @@ export function InventarioPage() {
       <label>Estado<select value={estado} onChange={(e) => { setEstado(e.target.value); setPagina(1); }}><option value="todos">Todos</option><option value="activos">Activos</option><option value="inactivos">Inactivos</option></select></label>
       <label>Existencias<select value={stock} onChange={(e) => { setStock(e.target.value); setPagina(1); }}><option value="todos">Todas</option><option value="bajo">En mínimo o por debajo</option></select></label></div>
     {success && <p className="success-message" role="status">{success}</p>}
-    {editor && <CatalogoForm key={editor === 'nuevo' ? 'nuevo' : editor.id} tipo="insumo" registro={editor === 'nuevo' ? undefined : editor} onClose={() => setEditor(null)} onSave={async (data) => {
-      await inventarioApi.guardar(data, editor === 'nuevo' ? undefined : editor.id); setEditor(null); setSuccess('Insumo guardado. Registra una entrada para incorporar existencias.');
+    {editor && <InsumoModal registro={editor === 'nuevo' ? undefined : editor} onClose={() => setEditor(null)}><CatalogoForm key={editor === 'nuevo' ? 'nuevo' : editor.id} tipo="insumo" registro={editor === 'nuevo' ? undefined : editor} onClose={() => setEditor(null)} onSave={async (data) => {
+      await inventarioApi.guardar(data, editor === 'nuevo' ? undefined : editor.id); setEditor(null); setSuccess(editor === 'nuevo' ? 'Insumo y stock inicial guardados.' : 'Insumo actualizado.');
       await client.invalidateQueries({ queryKey: ['inventario'] });
-    }} />}
+    }} /></InsumoModal>}
     {movimientos && <MovimientosPanel key={`${movimientos.id}:${movimientos.updatedAt}`} original={movimientos} onClose={() => setMovimientos(null)} />}
     {list.isPending && <p role="status">Cargando inventario…</p>}
     {list.isError && <RequestError error={list.error} retry={() => { void list.refetch(); }} />}
@@ -37,5 +37,23 @@ export function InventarioPage() {
       </tbody></table></div> : <p className="state-panel">No hay insumos para estos filtros. Puedes crear el primero.</p>}
       <ListaPaginacion pagina={pagina} totalPaginas={list.data.totalPaginas} onChange={setPagina} /></div>}
   </section>;
+}
+
+function InsumoModal({ registro, onClose, children }: { registro?: Insumo; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+  function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget && confirmDiscard()) onClose();
+  }
+  return <div className="patient-modal-backdrop" onMouseDown={closeFromBackdrop}>
+    <section className="patient-modal" role="dialog" aria-modal="true" aria-labelledby="insumo-modal-title">
+      <header className="patient-modal-header"><div><p className="eyebrow">Inventario</p><h2 id="insumo-modal-title">{registro ? 'Editar insumo' : 'Nuevo insumo'}</h2><p>{registro ? 'Actualiza los datos del insumo. El stock se modifica mediante movimientos.' : 'Registra el insumo, su stock inicial y la unidad de medida.'}</p></div>
+        <button className="patient-modal-close" type="button" aria-label="Cerrar formulario de insumo" onClick={() => { if (confirmDiscard()) onClose(); }}><X size={20} aria-hidden="true" /></button></header>
+      <div className="patient-modal-content">{children}</div>
+    </section>
+  </div>;
 }
 

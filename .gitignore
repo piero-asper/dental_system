@@ -31,6 +31,7 @@ pnpm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+docs/obsidian/.obsidian/
 
 # Prisma
 backend/prisma/migrations/*/migration_lock.toml

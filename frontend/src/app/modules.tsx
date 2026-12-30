@@ -24,7 +24,7 @@ export type ModuleDefinition = {
 
 // Todo modulo nuevo comienza en construccion. Agregar Page cuando este implementado.
 export const modules: readonly ModuleDefinition[] = [
-  { path: 'panel', title: 'Panel', description: 'Indicadores del día y pendientes de atención.', icon: LayoutDashboard,Page:PanelPage },
+  { path: 'panel', title: 'Dashboard', description: 'Agenda, alertas y pendientes del día.', icon: LayoutDashboard,Page:PanelPage },
   { path: 'pacientes', title: 'Pacientes', description: 'Permitirá registrar, buscar y consultar las fichas de los pacientes.', icon: UserRound, Page: PacientesPage },
   { path: 'citas', title: 'Citas', description: 'Permitirá reservar, reprogramar y consultar las citas de la clínica.', icon: CalendarDays, Page: CitasPage },
   { path: 'historias-clinicas', title: 'Historias clínicas', label: 'Historias', description: 'Permitirá consultar antecedentes, evoluciones y odontogramas por paciente.', icon: ClipboardList, Page: HistoriasClinicasPage },
@@ -43,7 +43,15 @@ export function createModuleRoutes(definitions: readonly ModuleDefinition[]): Ro
 }
 
 export function createModuleNavigation(definitions: readonly ModuleDefinition[]) {
-  const secciones: Record<string, string> = { panel: 'Resumen', reportes: 'Resumen', pacientes: 'Pacientes y citas', citas: 'Pacientes y citas',
-    'historias-clinicas': 'Atención clínica', tratamientos: 'Atención clínica', pagos: 'Pagos', inventario: 'Inventario' };
+  const secciones: Record<string, string> = {
+    panel: 'Inicio',
+    pacientes: 'Pacientes y agenda',
+    citas: 'Pacientes y agenda',
+    'historias-clinicas': 'Atención clínica',
+    tratamientos: 'Atención clínica',
+    pagos: 'Administración',
+    inventario: 'Administración',
+    reportes: 'Análisis'
+  };
   return definitions.map(({ path, title, label, icon, section }) => ({ to: `/${path}`, label: label ?? title, icon, section: section ?? secciones[path] ?? 'Otros' }));
 }

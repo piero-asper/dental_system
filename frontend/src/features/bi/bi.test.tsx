@@ -1,56 +1,39 @@
 // @vitest-environment jsdom
-vi.mock('@/shared/components/ReporteFinanciero', () => ({ ReporteFinanciero: () => null }));
-import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
-import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
-import { MemoryRouter, useLocation } from 'react-router-dom';
-import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
-import { PanelPage,ReportesPage } from './pages/BiPage';
+vi.mock('@/shared/components/ReporteFinanciero', () => ({ ReporteFinanciero: () => <div>Resumen de caja</div> }));
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PanelPage, ReportesPage } from './pages/BiPage';
 import { clinicDate } from '@/shared/lib/clinical';
-const mocks=vi.hoisted(()=>({apiClient:vi.fn()}));
-vi.mock('@/shared/lib/apiClient',()=>({apiClient:mocks.apiClient}));
-const snapshot=()=>({corte:'snapshot',actualizado:'2026-10-18T15:00:00Z',desde:'2026-10-01',hasta:'2026-10-19',parcial:true,comparacion:{desde:'2026-09-01T05:00:00Z',hasta:'2026-09-18T15:00:00Z',actualHasta:'2026-10-18T15:00:00Z'},indicadores:{nuevos:1,atendidas:0},variaciones:{nuevos:{anterior:0,diferencia:1,porcentaje:null}},tasaInasistencia:null,tasaCancelacion:null,ocupacion:{porcentaje:null,minutosDisponibles:0,minutosReservados:0,diasSinHorario:18},series:[{fecha:'2026-10-18',pacientes:1,citas:0}],demanda:[]});
-function CurrentLocation(){const location=useLocation();return <output data-testid="current-location">{location.pathname}{location.search}</output>;}
-function start(panel=false){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});render(<QueryClientProvider client={client}><MemoryRouter>{panel?<PanelPage/>:<ReportesPage/>}<CurrentLocation/></MemoryRouter></QueryClientProvider>);}
-beforeEach(()=>{mocks.apiClient.mockReset();mocks.apiClient.mockImplementation(async(path:string)=>path.startsWith('/bi/resumen')?snapshot():{items:[{id:'patient',pacienteId:'patient',paciente:'Torres, Lucia',fecha:'2026-10-18T15:00:00Z',estado:'Activo',tipo:'paciente'}],total:1,totalPaginas:1});});afterEach(cleanup);
-describe('BI operativo',()=>{
-  it('el panel abre Reportes con el periodo consultado al abrir una tarjeta',async()=>{
+
+const mocks = vi.hoisted(() => ({ apiClient: vi.fn() }));
+vi.mock('@/shared/lib/apiClient', () => ({ apiClient: mocks.apiClient }));
+const snapshot = () => ({ corte: 'snapshot', actualizado: '2026-10-18T15:00:00Z', desde: '2026-10-01', hasta: '2026-10-19', parcial: true, comparacion: { desde: '2026-09-01T05:00:00Z', hasta: '2026-09-18T15:00:00Z', actualHasta: '2026-10-18T15:00:00Z' }, indicadores: { programadas: 1, confirmadas: 2, atendidas: 3, pendientes: 4, sin_historia: 5, inasistencias: 6 }, variaciones: {}, tasaInasistencia: null, tasaCancelacion: null, ocupacion: { porcentaje: null, minutosDisponibles: 0, minutosReservados: 0, diasSinHorario: 0 }, series: [], demanda: [], proximas: [{ id: 'cita', pacienteId: 'patient', fechaInicio: '2026-10-25T14:00:00Z', estado: 'CONFIRMADA', paciente: { nombres: 'Lucia', apellidos: 'Torres' } }] });
+function start(panel = false) { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); render(<QueryClientProvider client={client}><MemoryRouter>{panel ? <PanelPage /> : <ReportesPage />}</MemoryRouter></QueryClientProvider>); }
+beforeEach(() => { mocks.apiClient.mockReset(); mocks.apiClient.mockImplementation(async (path: string) => path.startsWith('/bi/resumen') ? snapshot() : { items: [{ id: 'patient', pacienteId: 'patient', paciente: 'Torres, Lucia', fecha: '2026-10-18T15:00:00Z', estado: 'Pendiente', tipo: 'paciente' }], total: 1, totalPaginas: 1 }); });
+afterEach(cleanup);
+
+describe('Panel y reportes esenciales', () => {
+  it('muestra en el panel agenda próxima y pendientes clínicos sin gráficos', async () => {
     start(true);
-    fireEvent.click(await screen.findByRole('button',{name:/Pacientes nuevos 1/}));
-    await waitFor(()=>expect(screen.getByTestId('current-location').textContent).toMatch(/^\/reportes\?desde=.+&hasta=.+$/));
+    await screen.findByText('Torres, Lucia');
+    expect(screen.getByText('Evoluciones pendientes')).toBeDefined();
+    expect(screen.getByText('Historias por abrir')).toBeDefined();
+    expect(screen.queryByText('Actividad por día')).toBeNull();
+    expect(screen.queryByText('Demanda registrada por día y hora')).toBeNull();
   });
-  it('envía a Reportes desde un punto del gráfico con el teclado',async()=>{
+  it('mantiene el panel consultando el día clínico actual', async () => {
     start(true);
-    const point=await screen.findByRole('button',{name:'2026-10-18: 1 nuevos pacientes'});
-    fireEvent.keyDown(point,{key:'Enter'});
-    await waitFor(()=>expect(screen.getByTestId('current-location').textContent).toMatch(/^\/reportes\?desde=.+&hasta=.+$/));
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    await waitFor(() => expect(mocks.apiClient.mock.calls.some(([path]) => path.includes(`desde=${clinicDate()}`))).toBe(true));
   });
-  it('filtra las próximas citas sin modificar los datos de la consulta',async()=>{
-    mocks.apiClient.mockResolvedValue({...snapshot(),proximas:[
-      {id:'a',pacienteId:'p1',fechaInicio:'2026-10-25T14:00:00Z',estado:'CONFIRMADA',paciente:{nombres:'Lucia',apellidos:'Torres'}},
-      {id:'b',pacienteId:'p2',fechaInicio:'2026-10-25T15:00:00Z',estado:'PROGRAMADA',paciente:{nombres:'Julio',apellidos:'Rojas'}}
-    ]});
-    start(true);
-    await screen.findByText('Rojas, Julio');
-    fireEvent.click(screen.getByRole('button',{name:'Confirmadas',exact:true}));
-    expect(screen.queryByText('Rojas, Julio')).toBeNull();
-    expect(screen.getByText('Torres, Lucia')).toBeDefined();
-    fireEvent.click(screen.getByRole('button',{name:'Todas las próximas',exact:true}));
-    expect(screen.getByText('Rojas, Julio')).toBeDefined();
-  });
-  it('abre el detalle de las inasistencias ya iniciadas desde la tasa',async()=>{
+  it('muestra reportes accionables y carga el detalle al seleccionar un indicador', async () => {
     start();
-    fireEvent.click(await screen.findByRole('button',{name:/Tasa de inasistencia/}));
+    fireEvent.click(await screen.findByRole('button', { name: /Atenciones realizadas/ }));
     await screen.findByText('Torres, Lucia');
-    expect(mocks.apiClient).toHaveBeenCalledWith('/bi/detalle?corte=snapshot&metrica=inasistencias_iniciadas&pagina=1');
+    expect(mocks.apiClient).toHaveBeenCalledWith('/bi/detalle?corte=snapshot&metrica=atendidas&pagina=1');
+    expect(screen.getByText('Resumen de caja')).toBeDefined();
+    expect(screen.queryByText('Actividad por día')).toBeNull();
   });
-  it('muestra próximas citas y enlaza su detalle desde el panel',async()=>{
-    mocks.apiClient.mockResolvedValue({...snapshot(),proximas:[{id:'cita-proxima',pacienteId:'patient',fechaInicio:'2026-10-25T14:00:00Z',estado:'CONFIRMADA',paciente:{nombres:'Lucia',apellidos:'Torres'}}]});
-    start(true);
-    await screen.findByText('Torres, Lucia');
-    expect(screen.getByRole('link',{name:'Ver cita'}).getAttribute('href')).toBe('/citas?fecha=2026-10-25&citaId=cita-proxima');
-  });
-  it('distingue porcentajes sin base y muestra pendientes sin inventar cifras',async()=>{start();await screen.findByRole('heading',{name:'Actividad por día'});expect(screen.getAllByText('Sin base de cálculo')).toHaveLength(2);expect(screen.getByText('No disponible')).toBeDefined();expect(screen.getByText(/18 días sin horario registrado/)).toBeDefined();});
-  it('abre el detalle del mismo corte al pulsar un indicador',async()=>{start();fireEvent.click(await screen.findByRole('button',{name:/Pacientes nuevos/}));await screen.findByText('Torres, Lucia');expect(mocks.apiClient).toHaveBeenCalledWith('/bi/detalle?corte=snapshot&metrica=nuevos&pagina=1');expect(screen.getByRole('link',{name:'Ver registro'}).getAttribute('href')).toBe('/pacientes/patient');});
-  it('una barra consulta exactamente los registros de su día',async()=>{start();fireEvent.click(await screen.findByRole('button',{name:'2026-10-18: 1 nuevos pacientes'}));await screen.findByText('Torres, Lucia');expect(mocks.apiClient).toHaveBeenCalledWith('/bi/detalle?corte=snapshot&metrica=nuevos_2026-10-18&pagina=1');});
-  it('el panel inicia en el día de Colombia y mantiene filtros de periodo',async()=>{start(true);await screen.findByRole('heading',{name:'Panel de la clínica'});await waitFor(()=>expect(mocks.apiClient.mock.calls.some(([path])=>path.includes(`desde=${clinicDate()}`))).toBe(true));fireEvent.change(screen.getByLabelText('Desde'),{target:{value:'2026-01-01'}});fireEvent.change(screen.getByLabelText('Hasta (sin incluir)'),{target:{value:'2026-02-01'}});fireEvent.click(screen.getByRole('button',{name:'Consultar'}));await waitFor(()=>expect(mocks.apiClient).toHaveBeenCalledWith('/bi/resumen?desde=2026-01-01&hasta=2026-02-01',expect.anything()));});
 });

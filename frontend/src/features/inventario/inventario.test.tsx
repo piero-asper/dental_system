@@ -15,6 +15,17 @@ describe('inventario', () => {
     fireEvent.change(screen.getByLabelText('Existencias'), { target: { value: 'bajo' } });
     await waitFor(() => expect(mocks.listar.mock.calls.some(([query]) => query.get('stock') === 'bajo')).toBe(true));
   });
+  it('abre el registro de insumos en un modal y guarda el stock inicial con su unidad', async () => {
+    mocks.guardar.mockResolvedValue({ ...insumo, stockActual: '3', unidadMedida: 'kilogramo' }); start();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo insumo' }));
+    expect(screen.getByRole('dialog', { name: 'Nuevo insumo' })).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Nombre *'), { target: { value: 'Alginato' } });
+    fireEvent.change(screen.getByLabelText('Unidad de medida *'), { target: { value: 'kilogramo' } });
+    fireEvent.change(screen.getByLabelText('Stock inicial *'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(mocks.guardar).toHaveBeenCalledWith({ nombre: 'Alginato', descripcion: null, activo: true, unidadMedida: 'kilogramo', stockInicial: '3' }, undefined));
+    expect(await screen.findByText('Insumo y stock inicial guardados.')).toBeDefined();
+  });
   it('registra un ajuste a cero con motivo y versión', async () => {
     mocks.movimiento.mockResolvedValue({ insumo: { ...insumo, stockActual: '0', updatedAt: '2026-11-05T11:00:00.000Z' } }); start();
     fireEvent.click(await screen.findByRole('button', { name: 'Movimientos de I1' }));

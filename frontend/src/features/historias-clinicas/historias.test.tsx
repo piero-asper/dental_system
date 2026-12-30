@@ -18,6 +18,7 @@ beforeEach(() => {
   mocks.apiClient.mockImplementation(async (path: string, options?: RequestInit) => {
     const data = options?.body ? JSON.parse(String(options.body)) : null;
     if(path.includes('/citas?'))return {items:[],total:0,totalPaginas:0};
+    if (path.startsWith('/pacientes?')) return { items: [patient], total: 1, pagina: 1, tamanoPagina: 20, totalPaginas: 1 };
     if (path.startsWith('/pacientes/')) return patient;
     if(!options?.method&&path.includes('/evoluciones?'))return {items:history?.evoluciones??[],total:history?.evoluciones.length??0,pagina:1,totalPaginas:1};
     if(!options?.method&&path.endsWith('/odontograma'))return history?.odontograma??[];
@@ -34,6 +35,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('historia clinica', () => {
+  it('muestra pacientes registrados y abre su historia en un modal', async () => {
+    start('/historias-clinicas');
+    fireEvent.click(await screen.findByRole('button', { name: /Torres, Lucia/ }));
+    expect(await screen.findByRole('dialog', { name: 'Historia clínica' })).toBeDefined();
+    expect(await screen.findByLabelText('Alergias')).toHaveProperty('value', 'Penicilina');
+  });
   it('restaura antecedentes al confirmar la recarga aunque la versión no haya cambiado',async()=>{
     const confirm=vi.spyOn(window,'confirm').mockReturnValue(true);
     try{

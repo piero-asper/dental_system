@@ -10,7 +10,7 @@ export class InventarioController {
   constructor(private readonly service: InventarioService) {}
   @Get() @Header('Cache-Control', 'no-store') @ApiOperation({ summary: 'Buscar insumos, con filtro de existencias iguales o inferiores al mínimo.' })
   listar(@Query() query: InventarioQueryDto) { return this.service.listar(query); }
-  @Post() @ApiOperation({ summary: 'Crear insumo con código consecutivo automático y stock cero. Registrar las existencias iniciales como entrada.' })
+  @Post() @ApiOperation({ summary: 'Crear insumo con código consecutivo automático y registrar el stock inicial como entrada.' })
   crear(@Body() dto: CrearInsumoDto) { return this.service.crear(dto); }
   @Patch(':id') @ApiOperation({ summary: 'Editar insumo o desactivarlo conservando su historial.' })
   editar(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: EditarInsumoDto) { return this.service.editar(id, dto); }

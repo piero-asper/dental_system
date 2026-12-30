@@ -26,10 +26,10 @@ describe('modulos pendientes y nuevos', () => {
   it('conecta todos los módulos y agrupa el lateral por su flujo', () => {
     expect(modules.every((item) => !!item.Page)).toBe(true);
     const navigation = createModuleNavigation(modules);
-    expect(navigation.filter((item) => item.section === 'Pacientes y citas').map((item) => item.to)).toEqual(['/pacientes', '/citas']);
+    expect(navigation.filter((item) => item.section === 'Pacientes y agenda').map((item) => item.to)).toEqual(['/pacientes', '/citas']);
     expect(navigation.filter((item) => item.section === 'Atención clínica').map((item) => item.to)).toEqual(['/historias-clinicas', '/tratamientos']);
-    expect(navigation.find((item) => item.to === '/pagos')?.section).toBe('Pagos');
-    expect(navigation.find((item) => item.to === '/inventario')?.section).toBe('Inventario');
+    expect(navigation.filter((item) => item.section === 'Administración').map((item) => item.to)).toEqual(['/pagos', '/inventario']);
+    expect(navigation.find((item) => item.to === '/reportes')?.section).toBe('Análisis');
   });
   it('muestra las secciones sin duplicar sus enlaces', () => {
     const definitions: ModuleDefinition[] = [
@@ -38,9 +38,9 @@ describe('modulos pendientes y nuevos', () => {
       { path: 'pagos', title: 'Pagos', description: '', icon: Package, Page: () => <h1>Cobros</h1> }
     ];
     start(definitions, '/pacientes');
-    expect(screen.getByRole('heading', { name: 'Pacientes y citas' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Pacientes y agenda' })).toBeDefined();
     expect(screen.getAllByRole('link', { name: 'Citas' })).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Pagos' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Administración' })).toBeDefined();
   });
 
   it('un nuevo modulo se abre desde el menu con el aviso sin crear su pagina', async () => {
