@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import request = require('supertest');
 import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
+import { PrismaService } from '../src/common/prisma/prisma.service';
+import { usuarioAutorizadoDePrueba } from './usuario-autorizado.fixture';
 import { PagosModule } from '../src/modulos/pagos/pagos.module';
 import { PagosRepository } from '../src/modulos/pagos/pagos.repository';
 describe('Pagos HTTP', () => {
@@ -16,8 +18,12 @@ describe('Pagos HTTP', () => {
     datosReporte: jest.fn(async () => ({ movimientos: [], saldoPendiente: '0.00', presupuestosPendientes: 0 })) };
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [PagosModule], providers: [
-      { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'api-key' } }, { provide: APP_GUARD, useClass: JwtAuthGuard }
-    ] }).overrideProvider(PagosRepository).useValue(repo).compile();
+      { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'api-key' } },
+      usuarioAutorizadoDePrueba(actor),
+      { provide: APP_GUARD, useClass: JwtAuthGuard }
+    ] })
+      .overrideProvider(PrismaService).useValue({})
+      .overrideProvider(PagosRepository).useValue(repo).compile();
     app = module.createNestApplication(); app.setGlobalPrefix('api'); app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })); await app.init();
   });
   beforeEach(() => { jest.clearAllMocks(); fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: actor, role: 'authenticated' }))); });

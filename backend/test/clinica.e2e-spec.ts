@@ -6,6 +6,7 @@ import { SwaggerModule } from '@nestjs/swagger';
 import { randomUUID } from 'node:crypto';
 import request = require('supertest');
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
+import { usuarioAutorizadoDePrueba } from './usuario-autorizado.fixture';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { buildSwaggerConfig } from '../src/config/swagger.config';
 import { CitasModule } from '../src/modulos/citas/citas.module';
@@ -46,7 +47,9 @@ describe('Flujos HTTP de citas e historias clinicas', () => {
   };
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [CitasModule, HistoriasClinicasModule], providers: [
-      { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'server-key' } }, { provide: APP_GUARD, useClass: JwtAuthGuard }
+      { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'server-key' } },
+      usuarioAutorizadoDePrueba(actor),
+      { provide: APP_GUARD, useClass: JwtAuthGuard }
     ] }).overrideProvider(CitasRepository).useValue(citas).overrideProvider(HistoriasClinicasRepository).useValue(clinical).compile();
     app = module.createNestApplication(); app.setGlobalPrefix('api'); app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })); app.useGlobalFilters(new HttpExceptionFilter()); await app.init();
   });

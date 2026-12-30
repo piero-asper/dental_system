@@ -5,12 +5,15 @@ import { Test } from '@nestjs/testing';
 import request = require('supertest');
 import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
+import { PrismaService } from '../src/common/prisma/prisma.service';
+import { usuarioAutorizadoDePrueba } from './usuario-autorizado.fixture';
 import { TratamientosModule } from '../src/modulos/tratamientos/tratamientos.module';
 import { TratamientosRepository } from '../src/modulos/tratamientos/tratamientos.repository';
 import { InventarioModule } from '../src/modulos/inventario/inventario.module';
 import { InventarioRepository } from '../src/modulos/inventario/inventario.repository';
 
 describe('Tratamientos e inventario HTTP', () => {
+  const actor = randomUUID();
   let app: INestApplication, fetchMock: jest.SpyInstance;
   const tratamientos = { crear: jest.fn(async (data) => data), editar: jest.fn(async (_id, data) => data), listar: jest.fn(async () => [[], 0]),
     guardarPresupuesto: jest.fn(async (data) => data), listarPresupuestos: jest.fn(async () => [[], 0]), estadoPresupuesto: jest.fn(), obtenerPresupuesto: jest.fn() };
@@ -18,13 +21,16 @@ describe('Tratamientos e inventario HTTP', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [TratamientosModule, InventarioModule], providers: [
       { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'server-api-key' } },
+      usuarioAutorizadoDePrueba(actor),
       { provide: APP_GUARD, useClass: JwtAuthGuard }
-    ] }).overrideProvider(TratamientosRepository).useValue(tratamientos).overrideProvider(InventarioRepository).useValue(inventario).compile();
+    ] })
+      .overrideProvider(PrismaService).useValue({})
+      .overrideProvider(TratamientosRepository).useValue(tratamientos).overrideProvider(InventarioRepository).useValue(inventario).compile();
     app = module.createNestApplication(); app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })); await app.init();
   });
   beforeEach(() => {
-    jest.clearAllMocks(); fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: randomUUID(), role: 'authenticated' })));
+    jest.clearAllMocks(); fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: actor, role: 'authenticated' })));
   });
   afterEach(() => fetchMock.mockRestore()); afterAll(async () => app.close());
   const api = () => request(app.getHttpServer());

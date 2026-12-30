@@ -7,12 +7,14 @@ import { Prisma } from '@prisma/client';
 import request = require('supertest');
 import { randomUUID } from 'node:crypto';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard';
+import { usuarioAutorizadoDePrueba } from './usuario-autorizado.fixture';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { buildSwaggerConfig } from '../src/config/swagger.config';
 import { PacientesModule } from '../src/modulos/pacientes/pacientes.module';
 import { PacientesRepository } from '../src/modulos/pacientes/pacientes.repository';
 
 describe('Pacientes HTTP', () => {
+  const actor = randomUUID();
   let app: INestApplication;
   let fetchMock: jest.SpyInstance;
   const records = new Map<string, Record<string, unknown>>();
@@ -35,6 +37,7 @@ describe('Pacientes HTTP', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [PacientesModule], providers: [
       { provide: ConfigService, useValue: { get: (key: string) => key === 'SUPABASE_URL' ? 'https://example.supabase.co' : 'server-api-key' } },
+      usuarioAutorizadoDePrueba(actor),
       { provide: APP_GUARD, useClass: JwtAuthGuard }
     ] }).overrideProvider(PacientesRepository).useValue(repository).compile();
     app = module.createNestApplication();
@@ -45,7 +48,7 @@ describe('Pacientes HTTP', () => {
   });
   beforeEach(() => {
     records.clear(); jest.clearAllMocks();
-    fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: randomUUID(), role: 'authenticated' })));
+    fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: actor, role: 'authenticated' })));
   });
   afterEach(() => fetchMock.mockRestore());
   afterAll(async () => app.close());
