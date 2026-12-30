@@ -1,8 +1,14 @@
 # M0 — Seguridad y acceso único
 
-Actualizado el 15 de diciembre de 2026 (America/Bogota).
+Actualizado el 30 de diciembre de 2026.
 
 ## Resultado
+
+La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. El criterio de cierre se acordó el 30 de diciembre de 2026. El usuario confirmó el acceso tras restablecer la contraseña.
+
+- Diagnóstico de producción de solo lectura correcto. Registro público y acceso anónimo desactivados.
+- Validación local de la fase 1 con 57 pruebas unitarias de backend, 136 HTTP y 75 de frontend. Ambos proyectos pasaron el análisis estático y la compilación.
+- La interfaz permite cambiar de cuenta cuando la API responde 403. La opción de reintentar se reserva para fallos de conexión.
 
 M0 está aplicado en el proyecto de prueba y en la base de datos de producción. Protege las tablas del dominio con RLS y permite el acceso directo solamente a la única cuenta de Supabase Auth registrada en la lista blanca. La API M0 valida la sesión antes de usar Prisma y rechaza cuentas no autorizadas.
 
@@ -32,8 +38,6 @@ El plan Free no ofrece respaldos automáticos. Antes de cualquier cambio futuro 
 
 Si se pierde acceso, un propietario del proyecto debe abrir el SQL Editor de producción, crear o identificar una cuenta confirmada y actualizar la única fila de `configuracion_acceso_usuario` con su UID. Esta recuperación no borra datos ni desactiva RLS.
 
-No ejecutar operaciones contra Supabase durante la ventana de mantenimiento informada: 15 de diciembre, 09:15–10:15. Las operaciones de esta nota se realizaron fuera de esa ventana.
-
 ## Riesgo reevaluado
 
 El riesgo de que una sesión ausente o una segunda cuenta lea datos clínicos por la API o por RLS quedó reducido y validado en prueba. El riesgo residual principal es administrativo: una conexión de base de datos con privilegio de servidor puede eludir RLS, por lo que `DATABASE_URL` y `DIRECT_URL` siguen siendo secretos exclusivos del backend.
@@ -42,67 +46,13 @@ La validación de sesión del runtime M0 usa `SUPABASE_AUTH_KEY`, una clave púb
 
 No se registran en esta nota contraseñas, claves, URLs completas, tokens, UUIDs ni datos clínicos.
 
-## Continuar desde otro equipo
+## Inicio local y próximas verificaciones
 
-Estado guardado el 16 de diciembre de 2026:
+1. Usar la rama de la entrega o la versión de develop que ya incluya M0. Revisar el entorno de destino antes del arranque.
+2. Instalar dependencias con `npm ci` en backend y frontend. Usar las variables indicadas en [[04 Tecnico/Arquitectura y acceso]] sin versionar los archivos de configuración local.
+3. Abrir dos terminales. Ejecutar `npm --prefix backend run start:dev` en una y `npm --prefix frontend run dev -- --port 5173 --strictPort` en la otra. El puerto explícito coincide con CORS y la redirección de recuperación.
+4. Comprobar `/api/health/dependencias` y abrir Dental System en Brave en `http://localhost:5173`. Si el proyecto está en restauración, esperar a que Supabase vuelva a responder.
+5. Para verificar el acceso ejecutar `npm run auth:check` desde backend con la configuración de diagnóstico. La comprobación no modifica las cuentas.
+6. Si se pierde la contraseña, usar únicamente un buzón controlado por el titular o la recuperación administrativa de Supabase para la identidad autorizada. El script histórico `recover-access.cjs` presupone una única identidad registrada y se detiene si hay varias. Nunca compartir enlaces de recuperación ni tokens.
 
-- La rama de trabajo es `feature/sprint-0-seguridad`; contiene los commits locales de M0 y debe usarse para retomar o abrir el PR hacia `develop`.
-- La migración M0 ya está aplicada en producción. No ejecutar de nuevo SQL base ni crear una migración alternativa.
-- La cuenta de producción incluida actualmente en la lista blanca es la cuenta nueva creada durante la validación. El UID no se registra en Git; para cambiarla o recuperar acceso, seguir el procedimiento de esta nota desde el SQL Editor de producción.
-- El backend M0 se validó localmente contra producción en el puerto 3000 y el frontend local en el puerto 5176. Antes de iniciar procesos en un equipo nuevo, cerrar procesos antiguos que usen esos puertos.
-- El backend requiere una configuración local no versionada. Para validar sesiones, `SUPABASE_AUTH_KEY` debe contener la misma clave pública que el frontend usa como `VITE_SUPABASE_ANON_KEY`. No copiar ni versionar archivos `.env`.
-- Las claves de servicio probadas durante la sesión no fueron aceptadas por el API Gateway. La aplicación normal no depende de ellas para validar sesiones; las utilidades administrativas que sí las necesitan deben volver a verificarse antes de usarse.
-- Antes de abrir el PR, ejecutar `git status --short` y confirmar que no aparece ningún `.env`, respaldo, token, clave o archivo temporal.
-
-### Pasos exactos para reanudar
-
-1. En la otra computadora, obtener la rama publicada:
-
-   ```powershell
-   git clone https://github.com/piero-asper/dental_system.git
-   Set-Location dental_system
-   git switch --track origin/feature/sprint-0-seguridad
-   ```
-
-   Si el repositorio ya existe, usar `git fetch origin` y después `git switch feature/sprint-0-seguridad`.
-
-2. Crear los archivos locales desde los ejemplos; estos archivos no se suben a Git:
-
-   ```powershell
-   Copy-Item backend/.env.example backend/.env
-   Copy-Item frontend/.env.example frontend/.env
-   ```
-
-3. Completar los valores de producción manualmente en los `.env`, sin pegarlos en chats ni commits:
-
-   - En `frontend/.env`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_API_URL=http://127.0.0.1:3000/api`.
-   - En `backend/.env`: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_AUTH_KEY`, `NODE_ENV`, `PORT` y `CORS_ORIGIN`.
-   - `SUPABASE_AUTH_KEY` debe ser exactamente la misma clave pública usada en `VITE_SUPABASE_ANON_KEY`.
-   - Si se usa el frontend en el puerto 5176, añadir `http://127.0.0.1:5176` a `CORS_ORIGIN`. En un equipo sin otro servidor local, usar el puerto 5173 evita ese ajuste.
-   - No ejecutar `prisma migrate deploy` contra producción: M0 ya está aplicada. Usar `npx prisma migrate status` solo si se necesita comprobar el estado.
-
-4. Instalar dependencias y arrancar en dos terminales:
-
-   ```powershell
-   Set-Location backend
-   npm ci
-   npm run start:dev
-   ```
-
-   ```powershell
-   Set-Location frontend
-   npm ci
-   npm run dev
-   ```
-
-5. Abrir el navegador en la URL que indique Vite, iniciar sesión con la cuenta que está en la lista blanca y abrir Pacientes. Si el backend no inicia, comprobar primero que el puerto 3000 no esté ocupado. Si el frontend usa un puerto distinto de 5173, ajustar CORS como se indicó antes.
-
-6. Antes de continuar código, comprobar el estado y crear el PR en borrador cuando corresponda:
-
-   ```powershell
-   git status --short
-   git push -u origin feature/sprint-0-seguridad
-   gh pr create --draft --base develop --head feature/sprint-0-seguridad --title "feat(security): M0 acceso único y RLS"
-   ```
-
-El PR no se creó automáticamente; la rama ya está disponible en GitHub. Revisar el diff y los checks antes de fusionarlo hacia `develop`.
+La publicación remota de la API queda fuera de esta integración. Antes de publicar, comprobar las variables del entorno de destino, las políticas, la ausencia de claves privadas en el frontend y la restauración del respaldo. No repetir la migración M0 en producción.

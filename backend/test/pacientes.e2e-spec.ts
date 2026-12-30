@@ -60,6 +60,15 @@ describe('Pacientes HTTP', () => {
     expect(repository.crear).not.toHaveBeenCalled(); expect(repository.listar).not.toHaveBeenCalled(); expect(repository.editar).not.toHaveBeenCalled();
   });
 
+  it('deniega lectura y escritura a otra cuenta autenticada antes de consultar pacientes', async () => {
+    const other = { id: randomUUID(), role: 'authenticated' };
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(other)));
+    await api().get('/api/pacientes').auth('second', { type: 'bearer' }).expect(403);
+    await api().post('/api/pacientes').auth('second', { type: 'bearer' }).send(valid).expect(403);
+    expect(repository.listar).not.toHaveBeenCalled();
+    expect(repository.crear).not.toHaveBeenCalled();
+  });
+
   it('registra, consulta y edita conservando los datos que no se enviaron', async () => {
     const created = await api().post('/api/pacientes').auth('token', { type: 'bearer' }).send(valid).expect(201);
     expect(created.body).toMatchObject({ nombres: 'Lucia', apellidos: 'Torres Rojas', telefono: null });

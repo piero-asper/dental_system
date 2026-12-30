@@ -106,6 +106,20 @@ describe('flujo de autenticacion', () => {
     expect(mocks.signOut).toHaveBeenCalled();
   });
 
+  it.each(['/login', '/pacientes'])('distingue una cuenta sin permiso de un fallo de red en %s', async (path) => {
+    mocks.getSession.mockResolvedValue({ data: { session }, error: null });
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    start(path);
+    await screen.findByRole('heading', { name: 'Acceso denegado' });
+    expect(screen.getByRole('alert').textContent).toContain('cuenta autorizada');
+    expect(screen.queryByText('Revisa tu conexión')).toBeNull();
+    expect(screen.queryByText('Pacientes privados')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar de cuenta' }));
+    await screen.findByRole('button', { name: 'Iniciar sesión' });
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
   it('permite reintentar un fallo de backend sin mostrar el panel', async () => {
     mocks.getSession.mockResolvedValue({ data: { session }, error: null });
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 503 }));

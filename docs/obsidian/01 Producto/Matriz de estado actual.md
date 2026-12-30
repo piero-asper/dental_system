@@ -1,7 +1,7 @@
 ---
 tipo: inventario
 estado: activo
-actualizado: 2026-12-13
+actualizado: 2026-12-30
 ---
 
 # Matriz de estado actual
@@ -10,7 +10,7 @@ Fuente técnica: [[../DOCUMENTACION|DOCUMENTACION.md]]. Esta matriz resume evide
 
 | Funcionalidad | Estado | Evidencia verificada | Qué falta / mejora vinculada |
 | --- | --- | --- | --- |
-| Autenticación | Parcial | Supabase Auth, sesión en frontend, `JwtAuthGuard`, registro público desactivado y `auth:check`. | El guard acepta cualquier JWT válido y las políticas RLS permiten a cualquier `authenticated`; cerrar a la cuenta autorizada en [[Sprints/M0 - Seguridad y base]]. |
+| Autenticación | Fase 1 verificada | La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. | Antes de publicar, validar el entorno remoto. Ver [[M0 - Seguridad y acceso único]]. |
 | Pacientes | Parcial | Listado, búsqueda, alta, edición y ficha con nombres, apellidos y teléfono. | Fecha de nacimiento opcional/edad calculada, ficha por pestañas, alertas y filtros de seguimiento en [[Sprints/M1 - Ficha del paciente y anamnesis]]. |
 | Citas y agenda | Parcial | Reserva, reprogramación, cancelación, estados básicos, disponibilidad, bloques y prevención de cruces. | Calendario mensual, sala/atención, lista de espera, duración y panel del día en [[Sprints/M4 - Agenda, estados y panel del día]]. |
 | Historias clínicas | Parcial | Historia única, antecedentes libres, auditoría y rutas protegidas. | Anamnesis estructurada, alertas y ficha integrada en [[Sprints/M1 - Ficha del paciente y anamnesis]]. |
@@ -26,4 +26,4 @@ Fuente técnica: [[../DOCUMENTACION|DOCUMENTACION.md]]. Esta matriz resume evide
 
 - **Parcial**: existe código y pantalla o API, pero no cumple aún el alcance del producto actual.
 - **Pendiente**: no se verificó una implementación en el código actual.
-- Las pruebas manuales de aceptación clínica, las pruebas RLS con segunda cuenta y el despliegue de M0 permanecen pendientes.
+- El aislamiento de la segunda cuenta se ensayó en prueba. La aceptación clínica completa y la publicación remota siguen pendientes.

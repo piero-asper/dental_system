@@ -18,39 +18,33 @@ const tables = ['pacientes', 'citas', 'historias_clinicas', 'evoluciones_clinica
 
 async function main() {
   const frontendPath = path.resolve(__dirname, '../../frontend/.env');
-  const frontend = fs.existsSync(frontendPath) ? parseEnv(fs.readFileSync(frontendPath, 'utf8')) : {};
+  const file = fs.existsSync(frontendPath) ? parseEnv(fs.readFileSync(frontendPath, 'utf8')) : {};
+  const frontend = {
+    VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? file.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY ?? file.VITE_SUPABASE_ANON_KEY
+  };
   console.log('Frontend configurado:', Boolean(frontend.VITE_SUPABASE_URL && frontend.VITE_SUPABASE_ANON_KEY));
   console.log('Frontend y backend usan el mismo proyecto:', frontend.VITE_SUPABASE_URL === process.env.SUPABASE_URL);
   if (!frontend.VITE_SUPABASE_URL || !frontend.VITE_SUPABASE_ANON_KEY || frontend.VITE_SUPABASE_URL !== process.env.SUPABASE_URL) {
     process.exitCode = 1;
   }
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_AUTH_KEY;
+  const prisma = new PrismaClient();
   if (url && key) {
-    for (const [name, route] of [['settings', '/settings'], ['users', '/admin/users?page=1&per_page=2']]) {
-      try {
-        const response = await fetch(`${url.replace(/\/$/, '')}/auth/v1${route}`, {
-          headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000)
-        });
-        if (!response.ok) { console.log(`${name}: HTTP ${response.status}`); process.exitCode = 1; continue; }
-        const result = await response.json();
-        if (name === 'settings') {
-          console.log('Registro publico desactivado:', result.disable_signup === true);
-          console.log('Acceso anonimo habilitado:', result.external?.anonymous_users === true);
-          console.log('Acceso con correo habilitado:', result.external?.email === true);
-          if (!result.disable_signup || result.external?.anonymous_users || !result.external?.email) process.exitCode = 1;
-        } else {
-          console.log('Cuentas encontradas (limite 2):', result.users?.length ?? 0);
-          if (result.users?.length !== 1) process.exitCode = 1;
-          const confirmed = result.users?.length === 1 && Boolean(result.users[0].email_confirmed_at);
-          console.log('Cuenta operativa con correo confirmado:', confirmed);
-          if (!confirmed) process.exitCode = 1;
-        }
-      } catch (error) { console.log(`${name}: no se pudo conectar a Supabase${reason(error)}.`); process.exitCode = 1; }
-    }
+    try {
+      const response = await fetch(url.replace(/\/$/, '') + '/auth/v1/settings', {
+        headers: { apikey: key }, signal: AbortSignal.timeout(10000), redirect: 'error'
+      });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      console.log('Registro publico desactivado:', result.disable_signup === true);
+      console.log('Acceso anonimo desactivado:', result.external?.anonymous_users === false);
+      console.log('Acceso con correo habilitado:', result.external?.email === true);
+      if (result.disable_signup !== true || result.external?.anonymous_users !== false || result.external?.email !== true) process.exitCode = 1;
+    } catch (error) { console.log('No se pudo verificar Supabase Auth' + reason(error)); process.exitCode = 1; }
   } else { console.log('Falta configurar Supabase en backend.'); process.exitCode = 1; }
 
-  const prisma = new PrismaClient();
   try {
     const rows = await prisma.$queryRaw`
       SELECT c.relname AS tabla, c.relrowsecurity AS rls,
@@ -72,14 +66,31 @@ async function main() {
       FROM pg_policies WHERE schemaname = 'public'
     `;
     const domainPolicies = policies.filter((row) => tables.includes(row.tablename));
+    const restrictsAccess = (value) => /^(?:public\.)?es_usuario_autorizado\(\)$/.test(String(value).trim());
     const expected = domainPolicies.length === tables.length && domainPolicies.every((row) =>
       row.roles === '{authenticated}' && row.cmd === 'ALL' &&
-      String(row.qual).includes('es_usuario_autorizado') && String(row.with_check).includes('es_usuario_autorizado'));
+      restrictsAccess(row.qual) && restrictsAccess(row.with_check));
     console.log('Politicas de usuario unico verificadas:', expected);
     if (!expected) process.exitCode = 1;
-    const access = await prisma.configuracionAccesoUsuario.findUnique({ where: { singleton: true }, select: { authUserId: true } });
-    console.log('Lista blanca de usuario unico configurada:', Boolean(access));
-    if (!access) process.exitCode = 1;
+    const authorized = await prisma.configuracionAccesoUsuario.findMany({ select: { authUserId: true }, take: 2 });
+    if (authorized.length !== 1 || !url || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.log('Se requiere una fila de acceso y configuración administrativa para verificar la cuenta.');
+      process.exitCode = 1;
+      return;
+    }
+    // Otras identidades de Auth no otorgan acceso. Consultar solo la incluida en la lista.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const endpoint = new URL('/auth/v1/admin/users/' + authorized[0].authUserId, url);
+    const response = await fetch(endpoint, {
+      headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey },
+      signal: AbortSignal.timeout(10000), redirect: 'error'
+    });
+    const user = response.ok ? await response.json() : null;
+    const confirmed = user?.id === authorized[0].authUserId && Boolean(user.email_confirmed_at)
+      && user.role === 'authenticated' && !user.is_anonymous && !user.deleted_at
+      && (!user.banned_until || Date.parse(user.banned_until) <= Date.now());
+    console.log('Una sola cuenta autorizada, activa y confirmada:', confirmed);
+    if (!confirmed) process.exitCode = 1;
   } catch (error) { console.log(`No se pudo inspeccionar RLS en PostgreSQL${reason(error)}.`); process.exitCode = 1; }
   finally { await prisma.$disconnect(); }
 }

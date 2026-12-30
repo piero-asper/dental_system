@@ -24,7 +24,8 @@ No guardar respaldos ni credenciales de PostgreSQL en GitHub, en el repositorio 
 ## Variables de producción
 
 - `DATABASE_URL` y `DIRECT_URL`: conexión de PostgreSQL, solo en backend.
-- `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`: solo en backend.
+- `SUPABASE_URL` y `SUPABASE_AUTH_KEY` para verificar la sesión. La segunda es la clave pública del proyecto.
+- Reservar `SUPABASE_SERVICE_ROLE_KEY` para el diagnóstico administrativo en servidor. Mantenerla fuera del navegador.
 - `CORS_ORIGIN`: dominio exacto del frontend, sin comodines.
 - `VITE_API_URL`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`: se inyectan al contenedor del frontend al iniciar; la anon key es pública por diseño, pero las demás claves privadas nunca deben estar allí.
 

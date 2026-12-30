@@ -4,15 +4,14 @@ numero: 0
 estado: parcial
 prioridad: alta
 esfuerzo: M
-actualizado: 2026-12-12
+actualizado: 2026-12-30
 ---
 
 # M0 — Seguridad y base
 
-> **Estado: Parcial.** Ya existen Supabase Auth, `JwtAuthGuard`, registro público desactivado y RLS habilitada en 18 tablas. Falta cerrar API y RLS al único usuario autorizado; hoy cualquier cuenta autenticada puede leer tablas protegidas por políticas permisivas. El sistema visual común está definido, pero no aplicado uniformemente.
-
-> [!danger] Riesgo crítico #1
-> La RLS actual bloquea a `anon`, pero permite lectura clínica a cualquier usuario autenticado mediante políticas `USING (true)`. El sistema es de un único usuario: debe denegar a toda cuenta distinta de la autorizada, en API y RLS.
+> **Fase 1 de seguridad verificada el 30 de diciembre de 2026.** La API y las políticas RLS de las 18 tablas de dominio autorizan únicamente la cuenta confirmada que figura en la lista blanca. La cuenta anterior se conserva en Supabase Auth sin acceso a los datos. Ver [[M0 - Seguridad y acceso único]].
+>
+> La entrega de seguridad cubre los 17 pasos de acceso único. Siguen pendientes del plan ampliado la fecha de nacimiento opcional, el cálculo de edad, el encabezado configurable y la unificación visual. La publicación remota requiere una validación independiente.
 
 ## Objetivo
 
@@ -44,7 +43,7 @@ El modelo se limita a una clínica y una única cuenta autorizada. No incorpora 
 1. Definir una única lista blanca de `authUserId` con exactamente un UUID autorizado. La implementación recomendada es una configuración protegida de base de datos y una función SQL `SECURITY DEFINER` de lectura mínima que compare `auth.uid()` contra ese UUID; la tabla de configuración no se expone al cliente. Alternativamente se permite una política con UUID fijo gestionado por migración. La decisión final debe documentar cómo se rota la cuenta sin abrir el registro público.
 2. En **todas** las tablas de dominio (`pacientes`, `citas`, historia clínica, odontograma, auditoría, tratamientos, presupuestos, pagos, comprobantes, caja, insumos, inventario y agenda), RLS habilitada y una política `FOR ALL` que permita `SELECT`, `INSERT`, `UPDATE` y `DELETE` solo cuando la función de lista blanca sea verdadera. `anon` y cualquier `authenticated` no incluido quedan sin privilegios ni políticas permisivas.
 3. El backend conserva la validación del JWT contra Supabase y, después, compara `authUserId` con la misma lista blanca. Usuario ausente: `401`; token válido de otra cuenta: `403` sin revelar datos.
-4. El registro público y usuarios anónimos permanecen desactivados en Supabase Auth. El diagnóstico `auth:check` debe comprobar exactamente una cuenta confirmada, lista blanca coincidente y políticas RLS cerradas.
+4. El registro público y usuarios anónimos permanecen desactivados en Supabase Auth. El diagnóstico `auth:check` debe comprobar exactamente una cuenta autorizada y confirmada, lista blanca coincidente y políticas RLS cerradas.
 5. La auditoría de modificaciones clínicas y de pagos se conserva y se amplía solo si hace falta incluir el identificador de la cuenta única; no se elimina por ser sistema de una persona.
 
 ## Datos de paciente: DTO y formulario
@@ -102,7 +101,7 @@ Antes de cualquier conexión a una base de datos, la Fase 1 requiere un prefligh
 
 ## Criterios de aceptación medibles
 
-1. Registro público y usuarios anónimos aparecen desactivados en la verificación de Supabase; existe exactamente una cuenta confirmada y su UUID coincide con la lista blanca.
+1. Registro público y usuarios anónimos aparecen desactivados en la verificación de Supabase; la lista blanca tiene una sola fila que corresponde a una cuenta activa y confirmada. Las demás identidades no tienen acceso.
 2. La cuenta actual inicia sesión antes y después del despliegue con las mismas credenciales, recupera sesión al recargar y puede usar los módulos existentes.
 3. Con JWT de una segunda cuenta de prueba, API devuelve `403` y RLS devuelve cero filas/denegado para pacientes, historias, pagos e inventario. Sin sesión, API devuelve `401` y RLS no permite ninguna operación en esas tablas.
 4. Con JWT autorizado, API/RLS permiten únicamente las operaciones previstas y los cambios clínicos/de pagos mantienen la auditoría histórica.
